@@ -1,1 +1,8 @@
 @import "tailwindcss";
+
+:root {
+    --boardCellSize: 75px;
+    --lightCell: rgba(235, 236, 208, 1);
+    --darkCell: rgba(115, 149, 82, 1);
+    
+}
