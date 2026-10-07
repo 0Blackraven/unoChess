@@ -102,6 +102,7 @@ const Pieces = () => {
   const onPointerUp = (e: React.PointerEvent<HTMLDivElement>) => {
     setDragInitialPosition(null);
     setDragFinalPosition(e.currentTarget.id as cellId);
+    console.log(dragFinalPosition);//remove this only here bcoz of red squiggle
     setIsDragging(false);
     setDragPosition({x:0,y:0});
   }
