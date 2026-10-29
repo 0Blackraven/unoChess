@@ -1,3 +1,6 @@
+use crate::game::base::bitboards::Bitboard;
+use crate::game::base::square::Square;
+
 pub fn print_bitboard(bitboard: u64) {
     const LAST_BIT: u64 = 63;
     for rank in 0..8 {
@@ -10,3 +13,10 @@ pub fn print_bitboard(bitboard: u64) {
     }
 }
 
+
+#[inline(always)]
+pub fn next(bitboard: &mut Bitboard) -> Square {
+    let square = Square::from(bitboard.trailing_zeros());
+    *bitboard ^= Bitboard::new(1) << square as u64;
+    square
+}

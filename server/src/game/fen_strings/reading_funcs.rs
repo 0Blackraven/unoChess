@@ -1,3 +1,11 @@
+use std::ops::RangeInclusive;
+
+use anyhow::Error;
+
+use crate::error::FenError;
+use crate::game::base::file::File;
+use crate::game::{base::{bitboards::Bitboard, castling_permissions::Permissions, piece::Pieces, rank::Rank, side::Sides, square::{BB_SQUARES, Square}}, board::board::Board};
+
 
 const correct_fen_parts: usize = 6;
 const incomplete_length: usize = 4;
@@ -8,31 +16,32 @@ const EM_DASH: char = '–';
 const SPACE: char = ' ';
 const EP_SQUARES_WHITE: RangeInclusive<Square> = Square::A3..=Square::H3;
 const EP_SQUARES_BLACK: RangeInclusive<Square> = Square::A6..=Square::H6;
+const INITIAL_FEN: &str = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
 
-fn split_fen_parts (fen_string: Option<&str>) {
+fn split_fen_parts (fen_string: Option<&str>) -> Result<Vec<String>, Error> {
     let string = match fen_string {
         Some(x) => x,
         None => INITIAL_FEN
     };
 
-    let fen_parts = string
+    let mut fen_parts: Vec<String> = string
         .replace(EM_DASH, DASH.encode_utf8(&mut [0;4]))
         .split(SPACE)
         .map(String::from)
         .collect();
 
-    if(fen_parts.len() == incomplete_length){
+    if fen_parts.len() == incomplete_length {
         fen_parts.append(&mut vec![String::from("0"), String::from("1")]);
     }
 
-    if(fen_parts.len() != correct_fen_parts){
-        return Error(FenError::IncorrectLength);
+    if fen_parts.len() != correct_fen_parts {
+        return Err(FenError::IncorrectLength.into());
     }
 
     Ok(fen_parts)
 }
 
-fn parse_pieces_from_fen (board: &mut Board, piece_fen: &str) {
+fn parse_pieces_from_fen (board: &mut Board, piece_fen: &str) -> Result<(), Error>{
     let mut rank = Rank::R8 as u8;
     let mut file = File::A as u8;
 
@@ -40,34 +49,34 @@ fn parse_pieces_from_fen (board: &mut Board, piece_fen: &str) {
         let square = ((rank * 8) + file) as usize;
 
         match c {
-            'k' => board.pieces_bitboards[Sides::Black as usize][Pieces::King as usize] |= BB_SQUARE[square],
-            'K' => board.pieces_bitboards[Sides::White as usize][Pieces::King as usize] |= BB_SQUARE[square],
-            'q' => board.pieces_bitboards[Sides::Black as usize][Pieces::Queen as usize] |= BB_SQUARE[square],
-            'Q' => board.pieces_bitboards[Sides::White as usize][Pieces::Queen as usize] |= BB_SQUARE[square],
-            'b' => board.pieces_bitboards[Sides::Black as usize][Pieces::Bishop as usize] |= BB_SQUARE[square],
-            'B' => board.pieces_bitboards[Sides::White as usize][Pieces::Bishop as usize] |= BB_SQUARE[square],
-            'r' => board.pieces_bitboards[Sides::Black as usize][Pieces::Rook as usize] |= BB_SQUARE[square],
-            'R' => board.pieces_bitboards[Sides::White as usize][Pieces::Rook as usize] |= BB_SQUARE[square],
-            'n' => board.pieces_bitboards[Sides::Black as usize][Pieces::Knight as usize] |= BB_SQUARE[square],
-            'N' => board.pieces_bitboards[Sides::White as usize][Pieces::Knight as usize] |= BB_SQUARE[square],
-            'p' => board.pieces_bitboards[Sides::Black as usize][Pieces::Pawn as usize] |= BB_SQUARE[square],
-            'P' => board.pieces_bitboards[Sides::White as usize][Pieces::Pawn as usize] |= BB_SQUARE[square],
+            'k' => board.pieces_bitboards[Sides::Black as usize][Pieces::King as usize] |= BB_SQUARES[square],
+            'K' => board.pieces_bitboards[Sides::White as usize][Pieces::King as usize] |= BB_SQUARES[square],
+            'q' => board.pieces_bitboards[Sides::Black as usize][Pieces::Queen as usize] |= BB_SQUARES[square],
+            'Q' => board.pieces_bitboards[Sides::White as usize][Pieces::Queen as usize] |= BB_SQUARES[square],
+            'b' => board.pieces_bitboards[Sides::Black as usize][Pieces::Bishop as usize] |= BB_SQUARES[square],
+            'B' => board.pieces_bitboards[Sides::White as usize][Pieces::Bishop as usize] |= BB_SQUARES[square],
+            'r' => board.pieces_bitboards[Sides::Black as usize][Pieces::Rook as usize] |= BB_SQUARES[square],
+            'R' => board.pieces_bitboards[Sides::White as usize][Pieces::Rook as usize] |= BB_SQUARES[square],
+            'n' => board.pieces_bitboards[Sides::Black as usize][Pieces::Knight as usize] |= BB_SQUARES[square],
+            'N' => board.pieces_bitboards[Sides::White as usize][Pieces::Knight as usize] |= BB_SQUARES[square],
+            'p' => board.pieces_bitboards[Sides::Black as usize][Pieces::Pawn as usize] |= BB_SQUARES[square],
+            'P' => board.pieces_bitboards[Sides::White as usize][Pieces::Pawn as usize] |= BB_SQUARES[square],
             '1'..='8' => {
                 if let Some(s) = c.to_digit(10){
-                    file += s as usize;
+                    file += s as u8;
                 }
             }
             SPLITTER => {
                 if file != 8 {
-                    return Err(FenError::Part1);
+                    return Err(FenError::Part1.into());
                 }
                 rank -= 1;
                 file = 0;
             }
-            _ => return Err(FenError::Part1),
+            _ => return Err(FenError::Part1.into()),
         };
 
-        if("kqrbnpKQRBNP".contains(c)){
+        if "kqrbnpKQRBNP".contains(c) {
             file += 1;
         }
     }
@@ -75,25 +84,25 @@ fn parse_pieces_from_fen (board: &mut Board, piece_fen: &str) {
     Ok(())
 }
 
-fn parse_side_from_fen (board: &mut Board, side_fen: &str) {
-    if(side_fen.len() != 1){
-        return Err(FenError::Part2);
+fn parse_side_from_fen (board: &mut Board, side_fen: &str) -> Result<(), Error> {
+    if side_fen.len() != 1 {
+        return Err(FenError::Part2.into());
     }
     if let Some(s) = side_fen.chars().next() {
         match s {
-            'w' => board.game_state.active_color = Sides::White,
-            'b' => board.game_state.active_color = Sides::Black,
-            _ => return Err(FenError::Part2)
+            'w' => board.game_state.active_side = Sides::White,
+            'b' => board.game_state.active_side = Sides::Black,
+            _ => return Err(FenError::Part2.into())
         }
-        Ok(())
+        return Ok(())
     }
 
-    Err(FenError::Part2)
+    Err(FenError::Part2.into())
 }
 
-fn parse_castling_from_fen(board: &mut Board, castling_fen: &str) {
-    if(!(1..=4).contains(castling_fen.len())){
-        return Err(FenError::Part3);
+fn parse_castling_from_fen(board: &mut Board, castling_fen: &str) -> Result<(), Error> {
+    if !(1..=4).contains(&castling_fen.len()) {
+        return Err(FenError::Part3.into());
     }
 
     for c in castling_fen.chars() {
@@ -103,14 +112,14 @@ fn parse_castling_from_fen(board: &mut Board, castling_fen: &str) {
             'k' => board.game_state.castling_rights |= Permissions::BK,
             'q' => board.game_state.castling_rights |= Permissions::BQ,
             '-' => (),
-            _ => return Err(FenError::Part3),
+            _ => return Err(FenError::Part3.into()),
         }
     }
 
     Ok(())
 }
 
-fn parse_enpassant_from_fen (board: &mut Board, enpassant_fen: &str) {
+fn parse_enpassant_from_fen (board: &mut Board, enpassant_fen: &str) -> Result<(), Error> {
     if  enpassant_fen.len() == 1
         && let Some(x) = enpassant_fen.chars().next()
         && x == DASH
@@ -119,7 +128,7 @@ fn parse_enpassant_from_fen (board: &mut Board, enpassant_fen: &str) {
     }
 
     if enpassant_fen.len() == 2 {
-        let number = algebraic_square_to_number(enpassant_fen);
+        let number = parse::algebraic_square_to_number(enpassant_fen);
 
         match number {
             Some(n)
@@ -129,14 +138,14 @@ fn parse_enpassant_from_fen (board: &mut Board, enpassant_fen: &str) {
                 board.game_state.en_passant = Some(Square::from(n));
                 return Ok(());
             }
-            _ => return Err(FenError::Part4),
+            _ => return Err(FenError::Part4.into()),
         };
     }
 
-    Err(FenError::Part4)
+    Err(FenError::Part4.into())
 }
 
-fn half_move_clock(board: &mut Board, part: &str) {
+fn half_move_clock(board: &mut Board, part: &str) -> Result<(), Error> {
     if (1..=3).contains(&part.len())
         && let Ok(x) = part.parse::<u8>()
         && x <= 100
@@ -145,10 +154,10 @@ fn half_move_clock(board: &mut Board, part: &str) {
         return Ok(());
     }
 
-    Err(FenError::Part5)
+    Err(FenError::Part5.into())
 }
 
-fn full_move_number(board: &mut Board, part: &str) {
+fn full_move_number(board: &mut Board, part: &str) -> Result<(), Error> {
     if !part.is_empty()
         && part.len() <= 4
         && let Ok(x) = part.parse::<u16>()
@@ -158,5 +167,15 @@ fn full_move_number(board: &mut Board, part: &str) {
         return Ok(());
     }
 
-    Err(FenError::Part6)
+    Err(FenError::Part6.into())
 }   
+
+impl Board {
+    pub fn fen_setup(&mut self, fen_string: Option<&str>) -> Result<(), Error>{
+        let fen_parts = split_fen_parts(fen_string)?;
+        
+        let temp_board = self.clone();
+        
+        Ok(())
+    }
+}

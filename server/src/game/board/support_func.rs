@@ -1,10 +1,19 @@
+use crate::game::base::rank::Rank;
+use crate::game::base::square::Square;
+use crate::game::base::{bitboards::Bitboard};
+use crate::util::*;
+// use super::interfaces::*;
+use crate::game::base::piece::Pieces;
+use crate::game::base::side::Sides;
+use super::board::{Board};
+
 impl Board {
     pub fn reset(&mut self) {
-        self.pieces_bitboards = [[Bitboard::new(); 6]; 2];
-        self.sides_bitboards = [Bitboard::new(); 2];
+        self.pieces_bitboards = [[Bitboard::new(0); 6]; 2];
+        self.sides_bitboards = [Bitboard::new(0); 2];
         self.game_state.clear();
         self.history.clear();
-        self.piece_list = Pieces::new();
+        self.piece_list = Pieces::new_list();
     }
 
     pub fn myself(&self) -> Sides {
@@ -43,7 +52,7 @@ impl Board {
         self.pieces_bitboards[side as usize][piece as usize]
     }
 
-    pub fn get_all_piece_bitboards_for_side(&self, side: Sides, piece: Pieces) -> Bitboard {
+    pub fn get_all_piece_bitboards_for_side(&self, side: Sides) -> [Bitboard;6] {
         self.pieces_bitboards[side as usize]
     }
 
@@ -52,7 +61,7 @@ impl Board {
     }
 
     pub fn has_bishop_pair(&self, side: Sides) -> bool {
-        let bishop_bitboard = self.pieces_bitboards[side as usize][Pieces::Bishop as usize];
+        let mut bishop_bitboard = self.pieces_bitboards[side as usize][Pieces::Bishop as usize];
         let mut light_square = 0;
         let mut dark_sqaure = 0;
 
@@ -61,20 +70,20 @@ impl Board {
         }
 
         while bishop_bitboard > Bitboard::empty() {
-            let square = bits::next(&mut bishop_bitboard);
-            if Board::is_light_square(square) {
+            let square = next(&mut bishop_bitboard);
+            if Board::is_square_light(square) {
                 light_square += 1;
             } else {
                 dark_sqaure += 1;
             }
         }
 
-        light_square = 1 && dark_sqaure == 1
+        light_square == 1 && dark_sqaure == 1
     }
 
-    pub fn get_square_name(square: Square) -> string {
-        Square::find_name(square)
-    }
+    // pub fn get_square_name(square: Square) -> String {
+    //     Square::find_name(square)
+    // }
 
     pub fn get_square_location(square: Square) -> (u8, u8) {
         let file = (square % 8) as u8;
@@ -83,7 +92,7 @@ impl Board {
         (file, rank)
     }
 
-    pub fn is_sqaure_in_the_rank(square:Sqaure , rank: Rank) -> bool{
+    pub fn is_sqaure_in_the_rank(square:Square , rank: u8) -> bool{
         let start = rank * 8;
         let end = start + 7;
         let square_index = square as u8;
@@ -99,16 +108,16 @@ impl Board {
         }
     }
 
-    pub const fn promotion_rank(side: Side) -> Rank {
+    pub const fn promotion_rank(side: Sides) -> Rank {
         match side {
-            Side::White => Rank::R8,
-            Side::Black => Rank::R1,
+            Sides::White => Rank::R8,
+            Sides::Black => Rank::R1,
         }
     }
 
     pub fn is_square_light(square: Square) -> bool {
-        let rank = rank/8;
-        let is_sqaure_even = ((square as usize) & 1) == 0;
+        let rank = square/8;
+        let is_square_even = ((square as usize) & 1) == 0;
         let is_rank_even = (rank & 1) == 0;
 
         (is_rank_even && !is_square_even) || (!is_rank_even && is_square_even)
@@ -121,8 +130,8 @@ impl Board {
         }
     }
 
-    pub fn is_white_active(&self) -> Side {
-        self.game_state.active_side == Side::White
+    pub fn is_white_active(&self) -> bool {
+        self.game_state.active_side == Sides::White
     }
 
         

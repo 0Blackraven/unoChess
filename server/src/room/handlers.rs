@@ -42,6 +42,8 @@ pub async fn join_random(
 
     let msg = if !room.is_full() {
         "waiting in queue"
+    } else {
+        "game start"
     };
 
     Json(RoomResponse::ok(msg, room))

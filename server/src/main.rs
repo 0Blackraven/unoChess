@@ -1,5 +1,8 @@
+mod error;
 mod room;
 mod socket;
+mod game;
+mod util;
 
 use std::sync::Arc;
 
