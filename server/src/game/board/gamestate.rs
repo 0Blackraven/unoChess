@@ -1,5 +1,6 @@
 use crate::game::base::{bitboards::Bitboard, side::Sides, square::Square};
 
+#[derive(Clone, Copy)]
 pub struct GameState {
     pub active_side: Sides,
     pub castling_rights: Bitboard,

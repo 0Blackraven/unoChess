@@ -8,7 +8,7 @@ use crate::game::board::zobrist::ZobristHash;
 
 use std::sync::Arc;
 
-#[derive(Clone, Copy)]
+#[derive(Clone)]
 pub struct Board {
     pub pieces_bitboards: [[Bitboard; 6]; 2], // piecestypes = 6 and sides = 2 
     pub sides_bitboards: [Bitboard; 2], // sides = 2

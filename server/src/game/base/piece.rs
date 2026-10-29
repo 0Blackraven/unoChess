@@ -1,4 +1,4 @@
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, PartialEq, Eq)]
 pub enum Pieces {
     King = 0,
     Queen = 1,
@@ -16,6 +16,21 @@ impl Pieces {
 
     pub fn idx(self) -> usize {
         self as usize
+    }
+
+    pub fn piece_as_fen(self, is_white: bool) -> Option<char> {
+        const BLACKS: [char;6] = ['k', 'q', 'r', 'b', 'n', 'p'];
+        const WHITES: [char;6] = ['K', 'Q', 'R', 'B', 'N', 'P'];
+
+        if self as usize >= 6 {
+            None
+        }else{
+            if is_white{
+                Some(WHITES[self as usize])
+            }else{
+                Some(BLACKS[self as usize])
+            }
+        }
     }
 }
 

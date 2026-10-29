@@ -4,7 +4,7 @@ use anyhow::Error;
 
 use crate::error::FenError;
 use crate::game::base::file::File;
-use crate::game::{base::{bitboards::Bitboard, castling_permissions::Permissions, piece::Pieces, rank::Rank, side::Sides, square::{BB_SQUARES, Square}}, board::board::Board};
+use crate::game::{base::{castling_permissions::Permissions, piece::Pieces, rank::Rank, side::Sides, square::{BB_SQUARES, Square}}, board::board::Board};
 
 
 const correct_fen_parts: usize = 6;
@@ -41,7 +41,7 @@ fn split_fen_parts (fen_string: Option<&str>) -> Result<Vec<String>, Error> {
     Ok(fen_parts)
 }
 
-fn parse_pieces_from_fen (board: &mut Board, piece_fen: &str) -> Result<(), Error>{
+fn setup_pieces (board: &mut Board, piece_fen: &str) -> Result<(), Error>{
     let mut rank = Rank::R8 as u8;
     let mut file = File::A as u8;
 
@@ -84,7 +84,7 @@ fn parse_pieces_from_fen (board: &mut Board, piece_fen: &str) -> Result<(), Erro
     Ok(())
 }
 
-fn parse_side_from_fen (board: &mut Board, side_fen: &str) -> Result<(), Error> {
+fn setup_side (board: &mut Board, side_fen: &str) -> Result<(), Error> {
     if side_fen.len() != 1 {
         return Err(FenError::Part2.into());
     }
@@ -100,7 +100,7 @@ fn parse_side_from_fen (board: &mut Board, side_fen: &str) -> Result<(), Error> 
     Err(FenError::Part2.into())
 }
 
-fn parse_castling_from_fen(board: &mut Board, castling_fen: &str) -> Result<(), Error> {
+fn setup_castling(board: &mut Board, castling_fen: &str) -> Result<(), Error> {
     if !(1..=4).contains(&castling_fen.len()) {
         return Err(FenError::Part3.into());
     }
@@ -119,7 +119,7 @@ fn parse_castling_from_fen(board: &mut Board, castling_fen: &str) -> Result<(), 
     Ok(())
 }
 
-fn parse_enpassant_from_fen (board: &mut Board, enpassant_fen: &str) -> Result<(), Error> {
+fn setup_enpassant (board: &mut Board, enpassant_fen: &str) -> Result<(), Error> {
     if  enpassant_fen.len() == 1
         && let Some(x) = enpassant_fen.chars().next()
         && x == DASH
@@ -145,7 +145,7 @@ fn parse_enpassant_from_fen (board: &mut Board, enpassant_fen: &str) -> Result<(
     Err(FenError::Part4.into())
 }
 
-fn half_move_clock(board: &mut Board, part: &str) -> Result<(), Error> {
+fn setup_half_move_clock(board: &mut Board, part: &str) -> Result<(), Error> {
     if (1..=3).contains(&part.len())
         && let Ok(x) = part.parse::<u8>()
         && x <= 100
@@ -157,7 +157,7 @@ fn half_move_clock(board: &mut Board, part: &str) -> Result<(), Error> {
     Err(FenError::Part5.into())
 }
 
-fn full_move_number(board: &mut Board, part: &str) -> Result<(), Error> {
+fn setup_full_move_number(board: &mut Board, part: &str) -> Result<(), Error> {
     if !part.is_empty()
         && part.len() <= 4
         && let Ok(x) = part.parse::<u16>()
@@ -168,14 +168,25 @@ fn full_move_number(board: &mut Board, part: &str) -> Result<(), Error> {
     }
 
     Err(FenError::Part6.into())
-}   
+}
 
 impl Board {
     pub fn fen_setup(&mut self, fen_string: Option<&str>) -> Result<(), Error>{
         let fen_parts = split_fen_parts(fen_string)?;
         
-        let temp_board = self.clone();
-        
+        let mut temp_board = self.clone();
+        temp_board.reset();
+
+        setup_pieces(&mut temp_board, &fen_parts[0])?;
+        setup_side(&mut temp_board, &fen_parts[1])?;
+        setup_castling(&mut temp_board, &fen_parts[2])?;
+        setup_enpassant(&mut temp_board, &fen_parts[3])?;
+        setup_half_move_clock(&mut temp_board, &fen_parts[4])?;
+        setup_full_move_number(&mut temp_board, &fen_parts[5])?;
+
+        temp_board.init();
+        *self = temp_board;
+
         Ok(())
     }
 }

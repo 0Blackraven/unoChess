@@ -1,11 +1,13 @@
 use crate::game::base::{bitboards::Bitboard, piece::Pieces, side::Sides, square::Square};
 
 type ZobristKey = u64;
+
+#[derive(Clone, Copy)]
 pub struct ZobristHash {
-     piece_keys: [[[u64; 64]; 6]; 2], // piece types = 6, sides = 2, squares = 64
-     side_keys: [u64; 2], // sides = 2
-     castling_keys: [u64; 16], // castling rights = 16
-     en_passant_keys: [u64; 65], // en passant files = 8
+     piece_keys: [[[ZobristKey; 64]; 6]; 2], // piece types = 6, sides = 2, squares = 64
+     side_keys: [ZobristKey; 2], // sides = 2
+     castling_keys: [ZobristKey; 16], // castling rights = 16
+     en_passant_keys: [ZobristKey; 65], // en passant files = 8
 }
 
 impl ZobristHash {
@@ -24,7 +26,7 @@ impl ZobristHash {
     }
 
     // Get the Random for the en-passant square that is passed in, or the one for the "65th" square if there is     none.
-    pub fn en_passant(&self, en_passant: Option<Square>) -> u64 {
+    pub fn en_passant(&self, en_passant: Option<Square>) -> ZobristKey {
         match en_passant {
             Some(ep) => self.en_passant_keys[ep as usize],
             None => self.en_passant_keys[64],
