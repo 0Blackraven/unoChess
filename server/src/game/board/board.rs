@@ -15,7 +15,7 @@ pub struct Board {
     pub piece_list: [Pieces; 64], // squares = 64
     pub game_state: GameState,
     pub history: History,
-    pub zobrist_hash: Arc<ZobristHash>
+    pub zobrist_hash: Arc<ZobristHash>,
 }
 
 impl Board {
@@ -103,7 +103,7 @@ impl Board {
 
         key = key ^ self.zobrist_hash.castling(self.game_state.castling_rights);
         key = key ^ self.zobrist_hash.side(self.game_state.active_side);
-        key = key ^ self.zobrist_hash.en_passant(self.game_state.en_passant);
+        key = key ^ self.zobrist_hash.en_passant(self.game_state.en_passant());
 
         key
     }

@@ -3,7 +3,6 @@ mod room;
 mod socket;
 mod game;
 mod util;
-
 use std::sync::Arc;
 
 use room::manager::RoomManager;

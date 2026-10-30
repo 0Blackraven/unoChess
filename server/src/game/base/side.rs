@@ -15,4 +15,11 @@ impl Sides {
             Sides::White => Sides::Black
         }
     }
+
+    pub fn swap_side(&mut self) {
+        *self = match self {
+            Sides::Black => Sides::White,
+            Sides::White => Sides::Black
+        }
+    }
 }

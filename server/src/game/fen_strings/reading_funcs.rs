@@ -7,8 +7,8 @@ use crate::game::base::file::File;
 use crate::game::{base::{castling_permissions::Permissions, piece::Pieces, rank::Rank, side::Sides, square::{BB_SQUARES, Square}}, board::board::Board};
 
 
-const correct_fen_parts: usize = 6;
-const incomplete_length: usize = 4;
+// const correct_fen_parts: usize = 6;
+// const incomplete_length: usize = 4;
 
 const SPLITTER: char = '/';
 const DASH: char = '-';
@@ -135,7 +135,7 @@ fn setup_enpassant (board: &mut Board, enpassant_fen: &str) -> Result<(), Error>
                 if EP_SQUARES_WHITE.contains(&Square::from(n))
                     || EP_SQUARES_BLACK.contains(&Square::from(n)) =>
             {
-                board.game_state.en_passant = Some(Square::from(n));
+                board.game_state.set_en_passant_square(Square::from(n));
                 return Ok(());
             }
             _ => return Err(FenError::Part4.into()),

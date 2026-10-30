@@ -18,6 +18,22 @@ impl Pieces {
         self as usize
     }
 
+    pub fn is_empty(self) -> bool {
+        self == Pieces::None
+    }
+
+    pub fn is_rook(self) -> bool {
+        self == Pieces::Rook
+    }
+
+    pub fn is_pawn(self) -> bool {
+        self == Pieces::Pawn
+    }
+
+    pub fn is_king(self) -> bool {
+        self == Pieces::King
+    }
+
     pub fn piece_as_fen(self, is_white: bool) -> Option<char> {
         const BLACKS: [char;6] = ['k', 'q', 'r', 'b', 'n', 'p'];
         const WHITES: [char;6] = ['K', 'Q', 'R', 'B', 'N', 'P'];

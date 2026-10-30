@@ -72,7 +72,7 @@ fn create_castling_fen(board: &Board) -> String {
 }
 
 fn create_en_passant_fen(board: &Board) -> String {
-    match board.game_state.en_passant {
+    match board.game_state.en_passant() {
         Some(sq) => sq.name().to_string(),
         None => "-".to_string()
     }

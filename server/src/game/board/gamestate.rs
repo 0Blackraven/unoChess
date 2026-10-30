@@ -4,10 +4,37 @@ use crate::game::base::{bitboards::Bitboard, side::Sides, square::Square};
 pub struct GameState {
     pub active_side: Sides,
     pub castling_rights: Bitboard,
-    pub en_passant: Option<Square>,
+    en_passant: Option<Square>,
     pub zobrist_key: u64,
     pub halfmove_clock: u8,
     pub fullmove_number: u16,
     pub phase: i32,
-    // eval_base: 
+    pub eval_base: [EvalBase; 2], 
+    pub next_move: Chess_Move
+}
+
+impl GameState {
+    pub fn reset_halfmove_clock(&mut self) {
+        self.halfmove_clock = 0
+    }
+
+    pub fn increment_halfmove(&mut self) {
+        self.halfmove_clock += 1
+    }
+
+    pub fn set_en_passant_square(&mut self, square: Square) {
+        self.en_passant = Some(square);
+    }
+
+    pub fn reset_en_passant_sqaure(&mut self) {
+        self.en_passant = None;
+    }
+
+    pub fn is_en_passant_some(&self) -> bool {
+        self.en_passant.is_some()
+    }
+
+    pub fn en_passant(&self) -> Option<Square> {
+        self.en_passant
+    }
 }

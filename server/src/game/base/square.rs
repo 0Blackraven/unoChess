@@ -39,7 +39,7 @@ pub enum Square {
 }
 
 impl Square {
-    pub fn idx(self) -> usize {
+    pub const fn idx(self) -> usize {
         self as usize
     }
 

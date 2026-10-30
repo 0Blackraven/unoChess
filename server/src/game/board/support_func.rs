@@ -2,7 +2,6 @@ use crate::game::base::rank::Rank;
 use crate::game::base::square::Square;
 use crate::game::base::{bitboards::Bitboard};
 use crate::util::*;
-// use super::interfaces::*;
 use crate::game::base::piece::Pieces;
 use crate::game::base::side::Sides;
 use super::board::{Board};
@@ -133,6 +132,11 @@ impl Board {
     pub fn is_white_active(&self) -> bool {
         self.game_state.active_side == Sides::White
     }
-
-        
+    
+    pub fn swap_side(&mut self) {
+        self.game_state.active_side = match self.game_state.active_side {
+            Sides::Black => Sides::White,
+            Sides::White => Sides::Black
+        };
+    }
 }
