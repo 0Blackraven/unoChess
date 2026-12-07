@@ -1,7 +1,7 @@
 use crate::game::base::rank::Rank;
 use crate::game::base::square::Square;
 use crate::game::base::{bitboards::Bitboard};
-use crate::util::*;
+use crate::game::util::next;
 use crate::game::base::piece::Pieces;
 use crate::game::base::side::Sides;
 use super::board::{Board};

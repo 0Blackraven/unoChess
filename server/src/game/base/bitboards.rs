@@ -31,6 +31,11 @@ impl Bitboard {
     pub const fn as_u64(self)-> u64 {
         self.0
     }
+
+    pub fn reverse_bits(self) -> Self {
+        Bitboard(self.0.reverse_bits())
+    }
+    
 }
 
 impl BitAnd for Bitboard {

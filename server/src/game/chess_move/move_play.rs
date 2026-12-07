@@ -1,4 +1,4 @@
-use crate::game::{base::{bitboards::Bitboard, castling_permissions::Permissions, piece::Pieces, side::Sides, square::{BB_SQUARES, Square}}, board::board::Board};
+use crate::game::{base::{bitboards::Bitboard, castling_permissions::Permissions, piece::Pieces, side::Sides, square::{BB_SQUARES, Square}}, board::board::Board, chess_move::def::ChessMove, move_generation::move_generator::MoveGenerator};
 
 type PermissionsPerSquare = [u64; 64];
 
@@ -21,11 +21,10 @@ const PERM_PER_SQUARE: PermissionsPerSquare = permissions_per_square();
 impl Board {
 
     // cant use move without writing it as r#move so make peace with move being mov
-    pub fn make(&mut self, mov: Chess_Move, mg: &MoveGenerator) -> bool {
+    pub fn make(&mut self, mov: ChessMove, mg: &MoveGenerator) -> bool {
         let mut current_game_state = self.game_state;
         current_game_state.next_move = mov;
         self.history.push_gameState(current_game_state);
-
         let current_side = self.myself();
         let opponent = self.opponent();
 
@@ -51,7 +50,7 @@ impl Board {
             self.game_state.reset_halfmove_clock();
 
             if captured_piece.is_rook() {
-                let new_permission = self.game_state.castling_rights & Bitboard::new(PERM_PER_SQUARE[to]);
+                let new_permission = self.game_state.castling_rights & Bitboard::new(PERM_PER_SQUARE[to as usize]);
                 self.update_castling(new_permission);
             }
         }
@@ -68,7 +67,7 @@ impl Board {
             self.game_state.reset_halfmove_clock();
 
             if is_en_passant {
-                self.remove_piece(opponent, Square::from(to as u8 ^ 8), Pieces::Pawn);//my ass would have never figured this out lol so what happens is enpassant sqaures are on 3 for black and 6 for white so say black does enpassant so i will need to remove pawn from 4 and vice versa beauty of this xor is that it subtracts 8 from 40  41  42  43  44  45  46  47 (rank 6) and adds 8 to 16  17  18  19  20  21  22  23 (rank 3) rest figure out urself i said too much thank u 
+                self.remove_piece(opponent, Square::from(to as u8 ^ 8), Pieces::Pawn);//my ass would have never figured this out lol So what happens is enpassant sqaures are on 3 for black and 6 for white so say black does enpassant so i will need to remove pawn from 4 and vice versa beauty of this xor is that it subtracts 8 from 40  41  42  43  44  45  46  47 (rank 6) and adds 8 to 16  17  18  19  20  21  22  23 (rank 3) rest figure out urself i said too much thank u 
             }
 
             if is_double_step {
@@ -77,7 +76,7 @@ impl Board {
         }
 
         if captured_piece.is_king() || captured_piece.is_rook() {
-            let new_permission = self.game_state.castling_rights & Bitboard::new(PERM_PER_SQUARE[from]);
+            let new_permission = self.game_state.castling_rights & Bitboard::new(PERM_PER_SQUARE[from as usize]);
             self.update_castling(new_permission);
         }
 
@@ -99,7 +98,7 @@ impl Board {
 
         let is_move_legal:bool = !mg.is_square_attacked(self, opponent, self.king_square(current_side));
         if !is_move_legal {
-            self.unmake();
+        self.unmake();
         }
 
         is_move_legal
@@ -166,4 +165,4 @@ fn put_piece(board: &mut Board, side: Sides, piece: Pieces, square: Square) {
 fn reverse_move(board: &mut Board, side: Sides, piece: Pieces, remove: Square, put: Square) {
     remove_piece(board, side, piece, remove);
     put_piece(board, side, piece, put);
-}z
+}

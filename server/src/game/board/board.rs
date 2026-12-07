@@ -1,11 +1,10 @@
 use crate::game::base::bitboards::Bitboard;
-use crate::util::*;
 use crate::game::base::piece::Pieces;
 use crate::game::base::side::Sides;
 use crate::game::board::gamestate::GameState;
 use crate::game::board::history::History;
 use crate::game::board::zobrist::ZobristHash;
-
+use crate::game::util::next;
 use std::sync::Arc;
 
 #[derive(Clone)]

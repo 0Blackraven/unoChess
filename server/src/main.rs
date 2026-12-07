@@ -1,20 +1,17 @@
 mod error;
-mod room;
 mod socket;
 mod game;
-mod util;
-use std::sync::Arc;
+mod room;
 
-use room::manager::RoomManager;
-use room::routes::room_routes;
+use std::sync::Arc;
 use socket::init::websocket_handler;
-use tokio::net::TcpListener;
-use tokio::sync::RwLock;
+use tokio::{net::TcpListener, sync::RwLock};
 use anyhow::{Context, Result};
 use axum::{
-    Router, 
+    Router,
     routing::get, serve
 };
+use crate::room::{manager::RoomManager, routes::room_routes};
 
 
 #[tokio::main]

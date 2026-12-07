@@ -4,11 +4,12 @@ use anyhow::Error;
 
 use crate::error::FenError;
 use crate::game::base::file::File;
+use crate::game::util::algebraic_square_to_number;
 use crate::game::{base::{castling_permissions::Permissions, piece::Pieces, rank::Rank, side::Sides, square::{BB_SQUARES, Square}}, board::board::Board};
 
 
-// const correct_fen_parts: usize = 6;
-// const incomplete_length: usize = 4;
+const CORRECT_FEN_PARTS: usize = 6;
+const INCOMPLETE_LENGTH: usize = 4;
 
 const SPLITTER: char = '/';
 const DASH: char = '-';
@@ -30,11 +31,11 @@ fn split_fen_parts (fen_string: Option<&str>) -> Result<Vec<String>, Error> {
         .map(String::from)
         .collect();
 
-    if fen_parts.len() == incomplete_length {
+    if fen_parts.len() == INCOMPLETE_LENGTH {
         fen_parts.append(&mut vec![String::from("0"), String::from("1")]);
     }
 
-    if fen_parts.len() != correct_fen_parts {
+    if fen_parts.len() != CORRECT_FEN_PARTS {
         return Err(FenError::IncorrectLength.into());
     }
 
@@ -128,7 +129,7 @@ fn setup_enpassant (board: &mut Board, enpassant_fen: &str) -> Result<(), Error>
     }
 
     if enpassant_fen.len() == 2 {
-        let number = parse::algebraic_square_to_number(enpassant_fen);
+        let number = algebraic_square_to_number(enpassant_fen);
 
         match number {
             Some(n)

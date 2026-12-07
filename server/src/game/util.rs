@@ -13,10 +13,27 @@ pub fn print_bitboard(bitboard: u64) {
     }
 }
 
-
 #[inline(always)]
 pub fn next(bitboard: &mut Bitboard) -> Square {
     let square = Square::from(bitboard.trailing_zeros());
     *bitboard ^= Bitboard::new(1) << square as u64;
     square
+}
+
+#[inline(always)]
+pub fn algebraic_square_to_number(sq: &str) -> Option<Square> {
+    let sq_bytes = sq.as_bytes();
+
+    if sq_bytes.len() != 2 {
+        return None;
+    }
+
+    let file = sq_bytes[0].checked_sub(b'a')?;
+    let rank = sq_bytes[1].checked_sub(b'1')?;
+
+    if file > 7 || rank > 7 {
+        return None;
+    }
+
+    Some(Square::from((rank * 8 + file) as usize))
 }

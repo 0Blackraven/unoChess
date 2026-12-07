@@ -1,4 +1,4 @@
-use crate::game::base::{bitboards::Bitboard, side::Sides, square::Square};
+use crate::game::{base::{bitboards::Bitboard, side::Sides, square::Square}, chess_move::def::ChessMove};
 
 #[derive(Clone, Copy)]
 pub struct GameState {
@@ -9,8 +9,8 @@ pub struct GameState {
     pub halfmove_clock: u8,
     pub fullmove_number: u16,
     pub phase: i32,
-    pub eval_base: [EvalBase; 2], 
-    pub next_move: Chess_Move
+    // pub eval_base: [EvalBase; 2], 
+    pub next_move: ChessMove
 }
 
 impl GameState {
@@ -37,4 +37,29 @@ impl GameState {
     pub fn en_passant(&self) -> Option<Square> {
         self.en_passant
     }
+
+    pub fn new() -> Self {
+        Self {
+            active_side: Sides::White,
+            castling_rights: Bitboard::empty(),
+            en_passant: None,
+            halfmove_clock: 0,
+            fullmove_number: 0,
+            zobrist_key: 0,
+            phase: 0,
+            next_move: ChessMove::new_empty()
+        }
+    }
+
+    pub fn clear(&mut self) {
+        self.active_side = Sides::White;
+        self.castling_rights = Bitboard::empty();
+        self.en_passant = None;
+        self.halfmove_clock = 0;
+        self.fullmove_number = 0;
+        self.zobrist_key = 0;
+        self.phase = 0;
+        self.next_move = ChessMove::new_empty();
+    }
+    
 }

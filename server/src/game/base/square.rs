@@ -98,7 +98,7 @@ impl From<u64> for Square {
     fn from(value: u64) -> Self {
         Square::from(value as usize)
     }
-}
+}    
 
 impl Div<u8> for Square {
     type Output = u8;
