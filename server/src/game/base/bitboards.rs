@@ -24,6 +24,10 @@ impl Bitboard {
         Self(self.0 << rhs)
     }
 
+    pub const fn shr(self, rhs: u64) -> Self {
+        Self(self.0 >> rhs)
+    }
+
     pub fn idx(self) -> usize {
         self.0 as usize
     }

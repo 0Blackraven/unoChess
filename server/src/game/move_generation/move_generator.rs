@@ -1,9 +1,9 @@
-use crate::game::{base::{bitboards::Bitboard, side::Sides}, board::board::Board, move_generation::init_attack_generation::{init_king_attacks, init_knight_attacks}};
+use crate::game::{base::{bitboards::Bitboard, side::Sides}, board::board::Board, move_generation::init::{init_king_attacks, init_knight_attacks, init_pawn_attacks}};
 
 pub struct MoveGenerator {
     king_attacks: [Bitboard; 64],
     knight_attacks: [Bitboard; 64],
-    pawn_attacks: [[Bitboard; 64];2],
+    pawn_attacks: [[Bitboard; 64]; 2],
 }
 
 impl MoveGenerator {
@@ -18,12 +18,13 @@ impl MoveGenerator {
 
         Self { king_attacks, knight_attacks, pawn_attacks }
     }
-}
 
-impl MoveGenerator{
-    pub fn is_square_attacked(&self, board: &Board ,opponent: Sides, square_bitboard: Bitboard)  -> bool {
+        pub fn is_square_attacked(&self, board: &Board ,opponent: Sides, square_bitboard: Bitboard)  -> bool {
 
         let mut attacked = false;
         attacked
     }
+}
+
+impl MoveGenerator{
 }
