@@ -1,5 +1,7 @@
 use std::ops::{BitAnd, BitAndAssign, BitOr, BitOrAssign, BitXor, BitXorAssign, Not, Shl, Shr};
 
+use crate::chess::base::square::Square;
+
 #[derive(Copy, Clone, Debug, Eq, PartialEq, Ord, PartialOrd, Default)]
 pub struct Bitboard(u64);
 
@@ -38,6 +40,10 @@ impl Bitboard {
 
     pub fn reverse_bits(self) -> Self {
         Bitboard(self.0.reverse_bits())
+    }
+
+    pub fn is_empty(&self) -> bool {
+        *self == Bitboard::empty()
     }
     
 }

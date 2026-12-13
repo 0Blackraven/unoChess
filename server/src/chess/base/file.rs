@@ -1,6 +1,6 @@
 use std::ops::RangeInclusive;
 
-use crate::game::base::bitboards::Bitboard;
+use crate::chess::base::bitboards::Bitboard;
 
 #[derive(Copy, Clone, PartialEq, Eq, Ord, PartialOrd, Debug)]
 pub enum File {

@@ -1,6 +1,6 @@
 mod error;
 mod socket;
-mod game;
+mod chess;
 mod room;
 
 use std::sync::Arc;

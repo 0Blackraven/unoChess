@@ -1,4 +1,4 @@
-use crate::game::base::{bitboards::Bitboard, piece::Pieces, side::Sides, square::Square};
+use crate::chess::base::{bitboards::Bitboard, piece::Pieces, side::Sides, square::Square};
 use rand::RngExt;
 use rand::SeedableRng;
 use rand_chacha::ChaChaRng;

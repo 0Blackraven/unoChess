@@ -1,16 +1,23 @@
-use crate::game::{base::{bitboards::Bitboard, castling_permissions::Permissions, piece::Pieces, side::Sides, square::{BB_SQUARES, Square}}, board::board::Board, chess_move::def::ChessMove, move_generation::move_generator::MoveGenerator};
+use crate::chess::{base::{bitboards::Bitboard, castling_permissions::{CastleType, Permissions}, piece::Pieces, side::Sides, square::{BB_SQUARES, Square}}, board::board::Board, chess_move::def::ChessMove, move_generation::move_generator::MoveGenerator};
 
 type PermissionsPerSquare = [u64; 64];
 
 const fn permissions_per_square() -> PermissionsPerSquare {
-    let mut cp: PermissionsPerSquare = [Permissions::ALL.as_u64(); 64];
+    let mut cp: PermissionsPerSquare =
+        [Permissions::get_all_permissions().as_u64(); 64];
 
-    cp[Square::A1.idx()] &= !Permissions::WQ.as_u64();
-    cp[Square::E1.idx()] &= !Permissions::WK.as_u64() & !Permissions::WQ.as_u64();
-    cp[Square::H1.idx()] &= !Permissions::WK.as_u64();
-    cp[Square::A8.idx()] &= !Permissions::BQ.as_u64();
-    cp[Square::E8.idx()] &= !Permissions::BK.as_u64() & !Permissions::BQ.as_u64();
-    cp[Square::H8.idx()] &= !Permissions::BK.as_u64();
+    let wk = Permissions::get_indivisual_permission(&CastleType::WK).as_u64();
+    let wq = Permissions::get_indivisual_permission(&CastleType::WQ).as_u64();
+    let bk = Permissions::get_indivisual_permission(&CastleType::BK).as_u64();
+    let bq = Permissions::get_indivisual_permission(&CastleType::BQ).as_u64();
+
+    cp[Square::A1.idx()] &= !wq;
+    cp[Square::E1.idx()] &= !(wk | wq);
+    cp[Square::H1.idx()] &= !wk;
+
+    cp[Square::A8.idx()] &= !bq;
+    cp[Square::E8.idx()] &= !(bk | bq);
+    cp[Square::H8.idx()] &= !bk;
 
     cp
 }
@@ -21,7 +28,7 @@ const PERM_PER_SQUARE: PermissionsPerSquare = permissions_per_square();
 impl Board {
 
     // cant use move without writing it as r#move so make peace with move being mov
-    pub fn make(&mut self, mov: ChessMove, mg: &MoveGenerator) -> bool {
+    pub fn make(&mut self, mov: ChessMove, mg: &MoveGenerator) {
         let mut current_game_state = self.game_state;
         current_game_state.next_move = mov;
         self.history.push_gameState(current_game_state);
@@ -45,8 +52,9 @@ impl Board {
             self.game_state.reset_en_passant_sqaure();
         }
 
+        // captured piece is removed halfclock reset castling updated if needed 
         if !captured_piece.is_empty() {
-            self.remove_piece(current_side, to, captured_piece);
+            self.remove_piece(opponent, to, captured_piece);
             self.game_state.reset_halfmove_clock();
 
             if captured_piece.is_rook() {
@@ -55,7 +63,7 @@ impl Board {
             }
         }
 
-        if !captured_piece.is_pawn() {
+        if !piece.is_pawn() {
             self.move_piece(piece, current_side, from, to);
         }else {
             self.remove_piece(current_side, from, piece);
@@ -75,7 +83,7 @@ impl Board {
             }
         }
 
-        if captured_piece.is_king() || captured_piece.is_rook() {
+        if piece.is_king() || piece.is_rook() {
             let new_permission = self.game_state.castling_rights & Bitboard::new(PERM_PER_SQUARE[from as usize]);
             self.update_castling(new_permission);
         }
@@ -90,18 +98,20 @@ impl Board {
             }
         }
 
-        self.swap_side();
-
         if current_side == Sides::Black {
             self.game_state.fullmove_number += 1;
         }
 
-        let is_move_legal:bool = !mg.is_square_attacked(self, opponent, self.king_square(current_side));
-        if !is_move_legal {
-        self.unmake();
-        }
+        self.swap_side();
 
-        is_move_legal
+
+        // let is_move_legal:bool = !mg.is_square_attacked(self, opponent, self.king_square(current_side));
+
+        // if !is_move_legal {
+        //     self.unmake();
+        // }
+
+        // is_move_legal
     }
 
     fn unmake(&mut self) {
@@ -123,7 +133,7 @@ impl Board {
         let castling = last_move.get_castling();
         let is_en_passant = last_move.is_en_passant();
 
-        if promoted_to.is_empty() {
+        if !promoted_to.is_empty() {
             remove_piece(self, current_side, promoted_to, to);
             put_piece(self, current_side, Pieces::Pawn, from);
         }else {

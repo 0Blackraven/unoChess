@@ -1,4 +1,4 @@
-use crate::game::{base::{bitboards::Bitboard, side::Sides, square::Square}, chess_move::def::ChessMove};
+use crate::chess::{base::{bitboards::Bitboard, side::Sides, square::Square}, chess_move::def::ChessMove};
 
 #[derive(Clone, Copy)]
 pub struct GameState {

@@ -1,4 +1,4 @@
-use crate::game::{base::{bitboards::Bitboard, piece::Pieces, side::Sides, square::{BB_SQUARES, Square}}, board::board::Board};
+use crate::chess::{base::{bitboards::Bitboard, piece::Pieces, side::Sides, square::{BB_SQUARES, Square}}, board::board::Board};
 
 impl Board {
     pub fn remove_piece(&mut self, side:Sides, square:Square, piece:Pieces) {

@@ -2,10 +2,11 @@ use std::ops::RangeInclusive;
 
 use anyhow::Error;
 
+use crate::chess::base::castling_permissions::CastleType;
 use crate::error::FenError;
-use crate::game::base::file::File;
-use crate::game::util::algebraic_square_to_number;
-use crate::game::{base::{castling_permissions::Permissions, piece::Pieces, rank::Rank, side::Sides, square::{BB_SQUARES, Square}}, board::board::Board};
+use crate::chess::base::file::File;
+use crate::chess::util::algebraic_square_to_number;
+use crate::chess::{base::{castling_permissions::Permissions, piece::Pieces, rank::Rank, side::Sides, square::{BB_SQUARES, Square}}, board::board::Board};
 
 
 const CORRECT_FEN_PARTS: usize = 6;
@@ -108,10 +109,10 @@ fn setup_castling(board: &mut Board, castling_fen: &str) -> Result<(), Error> {
 
     for c in castling_fen.chars() {
         match c {
-            'K' => board.game_state.castling_rights |= Permissions::WK,
-            'Q' => board.game_state.castling_rights |= Permissions::WQ,
-            'k' => board.game_state.castling_rights |= Permissions::BK,
-            'q' => board.game_state.castling_rights |= Permissions::BQ,
+            'K' => board.game_state.castling_rights |= Permissions::get_indivisual_permission(&CastleType::WK),
+            'Q' => board.game_state.castling_rights |= Permissions::get_indivisual_permission(&CastleType::WQ),
+            'k' => board.game_state.castling_rights |= Permissions::get_indivisual_permission(&CastleType::BK),
+            'q' => board.game_state.castling_rights |= Permissions::get_indivisual_permission(&CastleType::BQ),
             '-' => (),
             _ => return Err(FenError::Part3.into()),
         }

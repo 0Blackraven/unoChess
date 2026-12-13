@@ -1,6 +1,6 @@
-use crate::game::base::bitboards::Bitboard;
-use crate::game::base::file::FILES_BB;
-use crate::game::base::rank::RANKS_BB;
+use crate::chess::base::bitboards::Bitboard;
+use crate::chess::base::file::FILES_BB;
+use crate::chess::base::rank::RANKS_BB;
 
 pub fn init_king_attacks() -> [Bitboard; 64] {
     let mut king_attacks = [Bitboard::empty(); 64];
@@ -17,10 +17,10 @@ pub fn init_king_attacks() -> [Bitboard; 64] {
         moves = moves ^ (king & !h_file).shl(1);
         moves = moves ^ (king & !rank_1).shr(8);
         moves = moves ^ (king & !rank_8).shl(8);
-        moves = moves ^ (king & !(a_file | rank_1)).shr(7);
-        moves = moves ^ (king & !(a_file | rank_8)).shl(9);
-        moves = moves ^ (king & !(h_file | rank_1)).shr(9);
-        moves = moves ^ (king & !(h_file | rank_8)).shl(7);
+        moves = moves ^ (king & !(a_file | rank_1)).shr(9); // SW
+        moves = moves ^ (king & !(a_file | rank_8)).shl(7); // NW
+        moves = moves ^ (king & !(h_file | rank_1)).shr(7); // SE
+        moves = moves ^ (king & !(h_file | rank_8)).shl(9); // NE
 
         king_attacks[i] = moves;
     }
@@ -36,17 +36,18 @@ pub fn init_knight_attacks() -> [Bitboard; 64] {
     let gh_file = h_file | FILES_BB[6];
 
     for i in 0..64 {
-        let knight = Bitboard::new(1 << i);
+        let knight = Bitboard::new(1u64 << i);
         let mut moves = Bitboard::empty();
 
-        moves = moves ^ (knight & !ab_file).shr(2);
+        moves = moves ^ (knight & !ab_file).shr(10);
         moves = moves ^ (knight & !ab_file).shl(6);
         moves = moves ^ (knight & !gh_file).shr(6);
-        moves = moves ^ (knight & !gh_file).shl(2);
-        moves = moves ^ (knight & !a_file).shr(10);
-        moves = moves ^ (knight & !a_file).shl(14);
-        moves = moves ^ (knight & !h_file).shr(14);
-        moves = moves ^ (knight & !h_file).shl(10);
+        moves = moves ^ (knight & !gh_file).shl(10);
+
+        moves = moves ^ (knight & !a_file).shr(17);
+        moves = moves ^ (knight & !a_file).shl(15);
+        moves = moves ^ (knight & !h_file).shr(15);
+        moves = moves ^ (knight & !h_file).shl(17);
 
         knight_attacks[i] = moves;
     }
@@ -78,6 +79,6 @@ pub fn init_pawn_attacks() -> [[Bitboard; 64]; 2] {
         }
         pawn_attacks[1][i] = black_attacks;
     }
-    
+
     pawn_attacks
 }

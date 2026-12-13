@@ -1,9 +1,9 @@
-use crate::game::base::rank::Rank;
-use crate::game::base::square::Square;
-use crate::game::base::{bitboards::Bitboard};
-use crate::game::util::next;
-use crate::game::base::piece::Pieces;
-use crate::game::base::side::Sides;
+use crate::chess::base::rank::Rank;
+use crate::chess::base::square::Square;
+use crate::chess::base::{bitboards::Bitboard};
+use crate::chess::util::next;
+use crate::chess::base::piece::Pieces;
+use crate::chess::base::side::Sides;
 use super::board::{Board};
 
 impl Board {
@@ -55,8 +55,9 @@ impl Board {
         self.pieces_bitboards[side as usize]
     }
 
-    pub fn king_square(&self, side:Sides) -> Bitboard {
-        self.pieces_bitboards[side as usize][Pieces::King as usize]
+    pub fn king_square(&self, side:Sides) -> Square {
+        let king_bitboard = self.pieces_bitboards[side as usize][Pieces::King as usize];
+        Square::from(king_bitboard)
     }
 
     pub fn has_bishop_pair(&self, side: Sides) -> bool {

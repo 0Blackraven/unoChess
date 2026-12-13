@@ -1,6 +1,6 @@
 use std::ops::RangeInclusive;
 
-use crate::game::base::bitboards::Bitboard;
+use crate::chess::base::bitboards::Bitboard;
 
 
 #[repr(u8)]

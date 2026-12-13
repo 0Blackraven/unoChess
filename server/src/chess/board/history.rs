@@ -1,8 +1,8 @@
-use crate::game::board::gamestate::GameState;
+use crate::chess::board::gamestate::GameState;
 
 #[derive(Clone, Copy)]
 pub struct History {
-    pub list: [GameState; 500], // 500 is the max number of moves in a chess game 
+    pub list: [GameState; 500], // 500 is the max number of moves in a chess chess 
     pub count: usize,
 }
 

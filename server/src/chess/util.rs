@@ -1,5 +1,5 @@
-use crate::game::base::bitboards::Bitboard;
-use crate::game::base::square::Square;
+use crate::chess::base::bitboards::Bitboard;
+use crate::chess::base::square::Square;
 
 pub fn print_bitboard(bitboard: u64) {
     const LAST_BIT: u64 = 63;

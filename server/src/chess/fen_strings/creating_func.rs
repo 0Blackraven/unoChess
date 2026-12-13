@@ -1,4 +1,4 @@
-use crate::game::{base::{bitboards::Bitboard, castling_permissions::Permissions, piece::Pieces, side::Sides, square::{BB_SQUARES, Square}}, board::board::Board};
+use crate::chess::{base::{bitboards::Bitboard, castling_permissions::{CastleType, Permissions}, piece::Pieces, side::Sides, square::{BB_SQUARES, Square}}, board::board::Board};
 
 fn create_piece_fen(board: &Board) -> String {
     let mut piece_fen = String::new();
@@ -50,10 +50,10 @@ fn create_castling_fen(board: &Board) -> String {
     let mut castling_fen = String::new();
 
     const RULES_LIST: [(Bitboard, char); 4] = [
-        (Permissions::WK, 'K'),
-        (Permissions::WQ, 'Q'),
-        (Permissions::BK, 'k'),
-        (Permissions::BQ, 'q')
+        (Permissions::get_indivisual_permission(&CastleType::WK), 'K'),
+        (Permissions::get_indivisual_permission(&CastleType::WQ), 'Q'),
+        (Permissions::get_indivisual_permission(&CastleType::BK), 'k'),
+        (Permissions::get_indivisual_permission(&CastleType::BQ), 'q')
     ];
 
     let castling_rights = board.game_state.castling_rights;

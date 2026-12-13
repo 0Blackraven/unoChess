@@ -1,4 +1,4 @@
-use crate::game::base::{piece::Pieces, square::Square};
+use crate::chess::base::{piece::Pieces, square::Square};
 
 // pub struct ChessMove {
 //     pub piece : Pieces, 

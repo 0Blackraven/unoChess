@@ -1,5 +1,5 @@
 use std::ops::{Div, Rem};
-use crate::game::base::bitboards::Bitboard;
+use crate::chess::base::bitboards::Bitboard;
 
 pub const BB_SQUARES: [Bitboard; 64] = init_bb_squares();
 const fn init_bb_squares() -> [Bitboard; 64] {
@@ -43,9 +43,12 @@ impl Square {
         self as usize
     }
 
-
     pub fn name(self) -> &'static str {
         NAMES[self as usize]
+    }
+
+    pub fn into_bitboard(self) -> Bitboard {
+        Bitboard::new(1).shl(self.idx() as u64)
     }
 }
 
@@ -98,7 +101,17 @@ impl From<u64> for Square {
     fn from(value: u64) -> Self {
         Square::from(value as usize)
     }
-}    
+}   
+impl From<Bitboard> for Square {
+    fn from(bb: Bitboard) -> Self {
+        assert!(
+            bb.count_ones() == 1,
+            "Bitboard must contain exactly one set bit"
+        );
+
+        Square::from(bb.trailing_zeros() as usize)
+    }
+} 
 
 impl Div<u8> for Square {
     type Output = u8;
