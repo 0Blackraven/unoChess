@@ -28,6 +28,27 @@ impl Rank {
     pub fn idx(self) -> usize {
         self as usize
     }
+
+    pub fn into_bitboard(self) -> Bitboard {
+        RANKS_BB[self.idx()]
+    }
+}
+
+impl From<usize> for Rank {
+    #[inline(always)]
+    fn from(value: usize) -> Self {
+        match value {
+            0 => Rank::R1,
+            1 => Rank::R2,
+            2 => Rank::R3,
+            3 => Rank::R4,
+            4 => Rank::R5,
+            5 => Rank::R6,
+            6 => Rank::R7,
+            7 => Rank::R8,
+            _ => panic!("Invalid usize for Rank: {}", value),
+        }
+    }
 }
 
 const RANGE: RangeInclusive<u8> = (Rank::R1 as u8)..=(Rank::R8 as u8);

@@ -1,4 +1,4 @@
-use std::ops::{BitAnd, BitAndAssign, BitOr, BitOrAssign, BitXor, BitXorAssign, Not, Shl, Shr};
+use std::ops::{BitAnd, BitAndAssign, BitOr, BitOrAssign, BitXor, BitXorAssign, Not, Shl, Shr, Sub};
 
 use crate::chess::base::square::Square;
 
@@ -120,5 +120,14 @@ impl Shr<u64> for Bitboard {
     #[inline(always)]
     fn shr(self, rhs: u64) -> Self::Output {
         Bitboard(self.0 >> rhs)
+    }
+}
+
+impl Sub<Bitboard> for Bitboard {
+    type Output = Self;
+
+    #[inline(always)]
+    fn sub(self, rhs: Bitboard) -> Self::Output {
+        Bitboard(self.0.wrapping_sub(rhs.0))
     }
 }

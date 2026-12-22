@@ -1,7 +1,8 @@
 use std::ops::{Div, Rem};
-use crate::chess::base::bitboards::Bitboard;
+use crate::chess::base::{bitboards::Bitboard, file::File, rank::Rank};
 
 pub const BB_SQUARES: [Bitboard; 64] = init_bb_squares();
+
 const fn init_bb_squares() -> [Bitboard; 64] {
     let mut bb_squares = [Bitboard::new(0); 64];
     let mut i = 0;
@@ -49,6 +50,14 @@ impl Square {
 
     pub fn into_bitboard(self) -> Bitboard {
         Bitboard::new(1).shl(self.idx() as u64)
+    }
+
+    pub fn get_rank(self) -> Rank {
+        Rank::from(self.idx() / 8)
+    }
+
+    pub fn get_file(self) -> File {
+        File::from(self.idx() % 8)
     }
 }
 
@@ -101,17 +110,17 @@ impl From<u64> for Square {
     fn from(value: u64) -> Self {
         Square::from(value as usize)
     }
-}   
+} 
 impl From<Bitboard> for Square {
+    #[inline(always)]
     fn from(bb: Bitboard) -> Self {
         assert!(
             bb.count_ones() == 1,
             "Bitboard must contain exactly one set bit"
         );
-
         Square::from(bb.trailing_zeros() as usize)
     }
-} 
+}
 
 impl Div<u8> for Square {
     type Output = u8;

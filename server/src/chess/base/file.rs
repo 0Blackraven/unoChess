@@ -1,5 +1,4 @@
 use std::ops::RangeInclusive;
-
 use crate::chess::base::bitboards::Bitboard;
 
 #[derive(Copy, Clone, PartialEq, Eq, Ord, PartialOrd, Debug)]
@@ -25,6 +24,28 @@ impl File {
     #[inline(always)]
     pub const fn idx(self) -> usize {
         self as usize
+    }
+
+    pub fn into_bitboard(self) -> Bitboard {
+        FILES_BB[self.idx()]
+    }
+    
+}
+
+impl From<usize> for File {
+    #[inline(always)]
+    fn from(value: usize) -> Self {
+        match value {
+            0 => File::A,
+            1 => File::B,
+            2 => File::C,
+            3 => File::D,
+            4 => File::E,
+            5 => File::F,
+            6 => File::G,
+            7 => File::H,
+            _ => panic!("Invalid usize for File: {}", value),
+        }
     }
 }
 
