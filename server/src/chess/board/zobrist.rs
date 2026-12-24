@@ -1,7 +1,12 @@
-use crate::chess::base::{bitboards::Bitboard, piece::Pieces, side::Sides, square::Square};
-use rand::RngExt;
-use rand::SeedableRng;
+use rand::{RngExt, SeedableRng};
 use rand_chacha::ChaChaRng;
+
+use crate::chess::base::{
+    bitboards::Bitboard,
+    piece::Pieces,
+    side::Sides,
+    square::Square,
+};
 
 type ZobristKey = u64;
 

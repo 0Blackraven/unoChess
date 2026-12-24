@@ -1,4 +1,7 @@
-use axum::{extract::ws::{CloseFrame, Message, WebSocket, WebSocketUpgrade}, response::IntoResponse};
+use axum::{
+    extract::ws::{CloseFrame, Message, WebSocket, WebSocketUpgrade},
+    response::IntoResponse,
+};
 
 pub async fn websocket_handler(ws: WebSocketUpgrade) -> impl IntoResponse{
     ws.on_failed_upgrade(|error| println!("Error upgrading websocket: {}", error))

@@ -1,4 +1,13 @@
-use crate::chess::{base::{bitboards::Bitboard, castling_permissions::{CastleType, Permissions}, piece::Pieces, side::Sides, square::{BB_SQUARES, Square}}, board::board::Board};
+use crate::chess::{
+    base::{
+        bitboards::Bitboard,
+        castling_permissions::{CastleType, Permissions},
+        piece::Pieces,
+        side::Sides,
+        square::{BB_SQUARES, Square},
+    },
+    board::board::Board,
+};
 
 fn create_piece_fen(board: &Board) -> String {
     let mut piece_fen = String::new();

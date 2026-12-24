@@ -1,10 +1,12 @@
-use crate::chess::{base::{bitboards::Bitboard, side::Sides}, board::board::Board, move_generation::init::{init_king_attacks, init_knight_attacks, init_pawn_attacks}};
-
-pub struct MoveGenerator {
-    init_king_attacks: [Bitboard; 64],
-    init_knight_attacks: [Bitboard; 64],
-    init_pawn_attacks: [[Bitboard; 64]; 2],
-}
+use crate::chess::{
+    base::{
+        bitboards::Bitboard,
+        side::Sides,
+    },
+    board::board::Board,
+    move_generation::init::{init_king_attacks, init_knight_attacks, init_pawn_attacks},
+};
+use super::structs::MoveGenerator;
 
 impl MoveGenerator {
     pub fn new() -> Self {

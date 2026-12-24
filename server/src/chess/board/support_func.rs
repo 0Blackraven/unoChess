@@ -1,10 +1,14 @@
-use crate::chess::base::rank::Rank;
-use crate::chess::base::square::Square;
-use crate::chess::base::{bitboards::Bitboard};
-use crate::chess::util::next;
-use crate::chess::base::piece::Pieces;
-use crate::chess::base::side::Sides;
-use super::board::{Board};
+use crate::chess::{
+    base::{
+        bitboards::Bitboard,
+        piece::Pieces,
+        rank::Rank,
+        side::Sides,
+        square::Square,
+    },
+    util::next,
+};
+use super::board::Board;
 
 impl Board {
     pub fn reset(&mut self) {

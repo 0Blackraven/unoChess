@@ -1,4 +1,5 @@
 use std::ops::RangeInclusive;
+
 use crate::chess::base::bitboards::Bitboard;
 
 #[derive(Copy, Clone, PartialEq, Eq, Ord, PartialOrd, Debug)]

@@ -1,11 +1,18 @@
-use crate::chess::base::bitboards::Bitboard;
-use crate::chess::base::piece::Pieces;
-use crate::chess::base::side::Sides;
-use crate::chess::board::gamestate::GameState;
-use crate::chess::board::history::History;
-use crate::chess::board::zobrist::ZobristHash;
-use crate::chess::util::next;
 use std::sync::Arc;
+
+use crate::chess::{
+    base::{
+        bitboards::Bitboard,
+        piece::Pieces,
+        side::Sides,
+    },
+    board::{
+        gamestate::GameState,
+        history::History,
+        zobrist::ZobristHash,
+    },
+    util::next,
+};
 
 #[derive(Clone)]
 pub struct Board {

@@ -4,14 +4,23 @@ mod chess;
 mod room;
 
 use std::sync::Arc;
-use socket::init::websocket_handler;
-use tokio::{net::TcpListener, sync::RwLock};
+
 use anyhow::{Context, Result};
 use axum::{
     Router,
-    routing::get, serve
+    routing::get,
+    serve,
 };
-use crate::room::{manager::RoomManager, routes::room_routes};
+use socket::init::websocket_handler;
+use tokio::{
+    net::TcpListener,
+    sync::RwLock,
+};
+
+use crate::room::{
+    manager::RoomManager,
+    routes::room_routes,
+};
 
 
 #[tokio::main]

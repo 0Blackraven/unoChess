@@ -1,5 +1,10 @@
 use std::ops::{Div, Rem};
-use crate::chess::base::{bitboards::Bitboard, file::File, rank::Rank};
+
+use crate::chess::base::{
+    bitboards::Bitboard,
+    file::File,
+    rank::Rank,
+};
 
 pub const BB_SQUARES: [Bitboard; 64] = init_bb_squares();
 

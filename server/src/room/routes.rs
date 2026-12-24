@@ -1,7 +1,12 @@
-use axum::{Router, routing::{get, post}};
+use axum::{
+    Router,
+    routing::{get, post},
+};
 
-use super::handlers;
-use super::manager::SharedRoomManager;
+use super::{
+    handlers,
+    manager::SharedRoomManager,
+};
 
 pub fn room_routes(manager: SharedRoomManager) -> Router {
     Router::new()

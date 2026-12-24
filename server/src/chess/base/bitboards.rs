@@ -46,6 +46,16 @@ impl Bitboard {
         *self == Bitboard::empty()
     }
     
+    pub fn pop_LSB_from_bitboard(&mut self) -> Option<usize>{
+        if self.is_empty() {
+            return None;
+        }
+
+        let index = self.trailing_zeros() as usize;
+        self.0 &= self.0 - 1;
+
+        return Some(index);
+    }
 }
 
 impl BitAnd for Bitboard {

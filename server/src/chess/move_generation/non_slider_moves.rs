@@ -1,21 +1,15 @@
-use crate::chess::{base::{bitboards::Bitboard, castling_permissions::{CastleType, Permissions}, piece::Pieces::{self, King}, rank::RANKS_BB, side::Sides, square::Square}, board::board::Board, move_generation::move_generator::MoveGenerator};
-
-pub struct KingMoves {
-    pub quiet_moves: Bitboard,
-    pub attacks: Bitboard,
-    pub castles: Bitboard,
-}
-
-pub struct KnightMoves {
-    pub quiet_moves: Bitboard,
-    pub attacks: Bitboard,
-}
-
-pub struct PawnMoves {
-    pub single_push: Bitboard,
-    pub double_push: Bitboard,
-    pub attacks: Bitboard,
-}
+use crate::chess::{
+    base::{
+        bitboards::Bitboard,
+        castling_permissions::{CastleType, Permissions},
+        piece::Pieces::{self, King},
+        rank::RANKS_BB,
+        side::Sides,
+        square::Square,
+    },
+    board::board::Board,
+    move_generation::structs::{KingMoves, KnightMoves, MoveGenerator, PawnMoves},
+};
 
 impl MoveGenerator{
     pub fn generate_king_moves(&self, board: &Board) -> KingMoves {

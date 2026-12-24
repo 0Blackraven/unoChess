@@ -3,8 +3,10 @@ use axum::{
     extract::{Path, State},
 };
 
-use super::manager::SharedRoomManager;
-use super::models::*;
+use super::{
+    manager::SharedRoomManager,
+    models::*,
+};
 
 pub async fn create_room(
     State(manager): State<SharedRoomManager>,

@@ -1,6 +1,8 @@
-use crate::chess::base::bitboards::Bitboard;
-use crate::chess::base::file::FILES_BB;
-use crate::chess::base::rank::RANKS_BB;
+use crate::chess::base::{
+    bitboards::Bitboard,
+    file::FILES_BB,
+    rank::RANKS_BB,
+};
 
 pub fn init_king_attacks() -> [Bitboard; 64] {
     let mut king_attacks = [Bitboard::empty(); 64];

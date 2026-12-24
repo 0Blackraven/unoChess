@@ -1,9 +1,13 @@
-use crate::chess::{base::{bitboards::Bitboard, side::Sides, square::Square}, board::board::Board, constants::{ANTI_DIAGONALS_BB, DIAGONALS_BB}, move_generation::move_generator::MoveGenerator};
-
-pub struct SliderPieceMoves{
-    quiet_moves: Bitboard,
-    captures: Bitboard
-}
+use crate::chess::{
+    base::{
+        bitboards::Bitboard,
+        side::Sides,
+        square::Square,
+    },
+    board::board::Board,
+    constants::{ANTI_DIAGONALS_BB, DIAGONALS_BB},
+    move_generation::structs::{MoveGenerator, SliderPieceMoves},
+};
 
 impl MoveGenerator{
     pub fn generate_rook_moves (&self, board: &Board, square: Square) -> SliderPieceMoves {

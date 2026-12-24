@@ -1,5 +1,8 @@
-use std::collections::HashMap;
-use std::sync::Arc;
+use std::{
+    collections::HashMap,
+    sync::Arc,
+};
+
 use tokio::sync::RwLock;
 
 use super::models::{Room, RoomType};

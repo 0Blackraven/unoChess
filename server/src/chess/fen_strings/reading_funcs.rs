@@ -2,11 +2,21 @@ use std::ops::RangeInclusive;
 
 use anyhow::Error;
 
-use crate::chess::base::castling_permissions::CastleType;
-use crate::error::FenError;
-use crate::chess::base::file::File;
-use crate::chess::util::algebraic_square_to_number;
-use crate::chess::{base::{castling_permissions::Permissions, piece::Pieces, rank::Rank, side::Sides, square::{BB_SQUARES, Square}}, board::board::Board};
+use crate::{
+    chess::{
+        base::{
+            castling_permissions::{CastleType, Permissions},
+            file::File,
+            piece::Pieces,
+            rank::Rank,
+            side::Sides,
+            square::{BB_SQUARES, Square},
+        },
+        board::board::Board,
+        util::algebraic_square_to_number,
+    },
+    error::FenError,
+};
 
 
 const CORRECT_FEN_PARTS: usize = 6;
