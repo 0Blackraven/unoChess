@@ -2,7 +2,6 @@
 import Chessboard from "./component/chess/chessboard"
 import LeftSidebar from "./component/leftSidebar"
 import RightSidebar from "./component/rightSidebar"
-// import { useChessSocket } from "./hooooooooooks/useSocket"
 
 function App() {
 

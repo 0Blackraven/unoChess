@@ -1,47 +1,18 @@
-import { useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import { ChessPiece } from "./chesspiece";
+import { useSocketContext } from "../../hooooooooooks/SocketContext";
+import { useSocketFunctions } from "../../socketFuctions";
 
-const ranks = Array(8).fill(0).map((_, i) => 8 - i);
-const files = Array(8).fill(0).map((_, i) => i + 1);
+// Flip the row bits to display a8 first while keeping a1 at index 0.
+const SQUAREIDS = Array.from({ length: 64 }, (_, i) => i ^ 56);
 
-type cellId = `${"a" | "b" | "c" | "d" | "e" | "f" | "g" | "h"}${1 | 2 | 3 | 4 | 5 | 6 | 7 | 8}`;
-
-// for now harcoded start 
-const STARTINGPOS: Partial<Record<cellId, string>> = {
-  a8: "r",
-  b8: "n",
-  c8: "b",
-  d8: "q",
-  e8: "k",
-  f8: "b",
-  g8: "n",
-  h8: "r",
-  a7: "p",
-  b7: "p",
-  c7: "p",
-  d7: "p",
-  e7: "p",
-  f7: "p",
-  g7: "p",
-  h7: "p",
-  a2: "P",
-  b2: "P",
-  c2: "P",
-  d2: "P",
-  e2: "P",
-  f2: "P",
-  g2: "P",
-  h2: "P",
-  a1: "R",
-  b1: "N",
-  c1: "B",
-  d1: "Q",
-  e1: "K",
-  f1: "B",
-  g1: "N",
-  h1: "R",
-};
-
+const STARTINGPOS: (string | null)[] = [
+  "R", "N", "B", "Q", "K", "B", "N", "R",
+  "P", "P", "P", "P", "P", "P", "P", "P",
+  ...Array(32).fill(null),
+  "p", "p", "p", "p", "p", "p", "p", "p",
+  "r", "n", "b", "q", "k", "b", "n", "r",
+];
 
 const Chessboard = () => {
   return (
@@ -55,111 +26,140 @@ const Chessboard = () => {
 const ChessBoardBg = () => {
   return (
     <div className="grid grid-cols-8 grid-rows-8">
-      {ranks.flatMap((rank) =>
-        files.map((file) => {
-          const bgColor = (rank + file) % 2 === 0 ? "bg-(--darkCell)" : "bg-(--lightCell)";
+      {SQUAREIDS.map((id) => {
+        const bgColor = (id + Math.floor(id / 8)) % 2 === 0 ? "bg-(--darkCell)" : "bg-(--lightCell)";
 
-          return (
-            <div
-              className={`h-(--boardCellSize) w-(--boardCellSize) ${bgColor}`}
-              key={`${rank}${file}`}
-            />
-          );
-        })
-      )}
+        return (
+          <div
+            className={`h-(--boardCellSize) w-(--boardCellSize) ${bgColor}`}
+            key={id}
+          />
+        );
+      })}
     </div>
   );
 };
 
+const useFlipAnimation = (board: (string | null)[]) => {
+  const cells = useRef<(HTMLDivElement | null)[]>([]);
+  const slide = useRef<{ first: DOMRect; to: number } | null>(null);
+
+  const prepareSlide = (from: number, to: number) => {
+    const source = cells.current[from]?.firstElementChild;
+    if (source) {
+      slide.current = { first: source.getBoundingClientRect(), to };
+    }
+  };
+
+  useLayoutEffect(() => {
+    if (!slide.current) return;
+    const { first, to } = slide.current;
+    slide.current = null;
+    const cell = cells.current[to];
+    const piece = cell?.firstElementChild;
+    if (!cell || !piece) return;
+
+    const last = cell.getBoundingClientRect();
+    const offsetX = first.left - last.left;
+    const offsetY = first.top - last.top;
+    const duration = Math.min(
+      250,
+      Math.max(100, Math.hypot(offsetX, offsetY) * 0.8)
+    );
+    
+    piece.animate(
+      [
+        { transform: `translate(${offsetX}px, ${offsetY}px)` },
+        { transform: "translate(0, 0)" },
+      ],
+      { duration: duration, easing: "ease-out" },
+    );
+  }, [board]);
+
+  return { cells, prepareSlide };
+};
+
 const ChessBoardOverlay = () => {
+  const { waitForMoves } = useSocketContext();
+  const { requestMoves, moveMade } = useSocketFunctions();
+  const selection = useRef<Promise<number[]> | null>(null);
+  const [selectedPiece, setSelectedPiece] = useState<number|null>(null);
+  const [board, setBoard] = useState(STARTINGPOS);
+  const { cells, prepareSlide } = useFlipAnimation(board);
+
+  const handleClick = async (id: number) => {
+    if(selectedPiece === null && board[id] === null){
+      return;
+    }
+
+    if(selectedPiece === null){
+      setSelectedPiece(id);
+      const request = waitForMoves(id, () => requestMoves(id));
+      selection.current = request;
+      request.catch(error => {
+        if (selection.current === request) {
+          console.error(error);
+          selection.current = null;
+          setSelectedPiece(null);
+        }
+      });
+      return;
+    }
+
+    if(selectedPiece === id){
+      selection.current = null;
+      setSelectedPiece(null);
+      return;
+    }
+
+    const request = selection.current;
+    if (!request) return;
+    const moves = await request.catch(() => null);
+    if (!moves || selection.current !== request) return;
+    const move = moves.find(encoded => (encoded & 63) === id);
+    if (move === undefined) return;
+
+    selection.current = null;
+    try {
+      moveMade(move);
+    } catch (error) {
+      console.error(error);
+      setSelectedPiece(null);
+      return;
+    }
+
+    prepareSlide(selectedPiece, id);
+
+    setBoard(prev => {
+          const next = [...prev];
+          next[id] = next[selectedPiece];
+          next[selectedPiece] = null;
+
+          return next;
+    });
+
+    setSelectedPiece(null);
+  }
+
   return (
-    <div className="absolute top-0 left-0 z-10">
-      <Pieces />
+    <div className="absolute top-0 left-0 z-10 grid grid-cols-8 grid-rows-8">
+      {SQUAREIDS.map((id) => {
+        const piece = board[id];
+        return (
+          <div
+            className={`h-(--boardCellSize) w-(--boardCellSize) ${selectedPiece === id ? "bg-yellow-400/50" : ""}`}
+            id={String(id)}
+            ref={(cell) => { cells.current[id] = cell; }}
+            key={id}
+            onClick={()=> handleClick(id)}
+          >
+            {piece?<ChessPiece piece={piece}/>:null}
+          </div>
+        );
+      })}
     </div>
   );
 }
 
-const Pieces = () => {
-
-  const [isDragging, setIsDragging] = useState(false);
-  const [dragInitialPosition, setDragInitialPosition] = useState<cellId | null>(null);
-  const [dragFinalPosition, setDragFinalPosition] = useState<cellId | null>(null);
-  const [dragPosition, setDragPosition] = useState({
-    x: 0,
-    y: 0
-  })
-
-
-  const onPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
-    if (!STARTINGPOS[e.currentTarget.id as cellId]) {
-      return;
-    }
-    setIsDragging(true);
-    setDragFinalPosition(null);
-    setDragInitialPosition(e.currentTarget.id as cellId);
-  }
-
-  const onPointerUp = (e: React.PointerEvent<HTMLDivElement>) => {
-    setDragInitialPosition(null);
-    setDragFinalPosition(e.currentTarget.id as cellId);
-    console.log(dragFinalPosition);//remove this only here bcoz of red squiggle
-    setIsDragging(false);
-    setDragPosition({x:0,y:0});
-  }
-
-  const onPointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
-    if (!isDragging) {
-      return;
-    }
-    setDragPosition({
-      x: e.clientX,
-      y: e.clientY
-    });
-  }
-
-  return (
-    <div className="grid grid-cols-8 grid-rows-8"
-    >
-      {ranks.flatMap((rank) =>
-        files.map((file) => {
-          const id = `${String.fromCharCode(96 + file)}${rank}` as cellId;
-          const piece = STARTINGPOS[id];
-          return (
-            <div
-              className={`h-(--boardCellSize) w-(--boardCellSize)`}
-              onPointerDown={onPointerDown}
-              onPointerMove={onPointerMove}
-              onPointerUp={onPointerUp}
-              id={id}
-              key={id}
-            >
-              {isDragging && dragInitialPosition && (
-                <div
-                  style={{
-                    position: "fixed",
-                    left: dragPosition.x,
-                    top: dragPosition.y,
-                    transform: "translate(-50%, -50%)",
-                    pointerEvents: "none",
-                    width: "var(--boardCellSize)",
-                    height: "var(--boardCellSize)",
-                  }}
-                >
-                  <ChessPiece piece={STARTINGPOS[dragInitialPosition]!} />
-                </div>
-              )}
-              {piece && dragInitialPosition !== id ?
-                <ChessPiece
-                  piece={piece}
-                /> :
-                null
-              }
-            </div>
-          );
-        })
-      )}
-    </div>
-  )
-}
 
 export default Chessboard

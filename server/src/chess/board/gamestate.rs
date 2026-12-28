@@ -16,7 +16,6 @@ pub struct GameState {
     pub halfmove_clock: u8,
     pub fullmove_number: u16,
     pub phase: i32,
-    // pub eval_base: [EvalBase; 2], 
     pub next_move: ChessMove
 }
 
