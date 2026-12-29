@@ -2,6 +2,7 @@ mod error;
 mod socket;
 mod chess;
 mod room;
+mod uno;
 
 use std::sync::Arc;
 
