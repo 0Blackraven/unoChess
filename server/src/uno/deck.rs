@@ -1,6 +1,8 @@
+use rand::seq::SliceRandom;
+
 use crate::uno::{
     card::{Card, Color},
-    uno_manager::UnoManager,
+    uno_manager::{UnoError, UnoManager},
 };
 
 impl UnoManager {
@@ -25,7 +27,28 @@ impl UnoManager {
         deck
     }
 
-    pub fn deck_size(&self) -> usize {
-        self.deck().len()
+    pub fn shuffle_deck(&mut self) {
+        self.deck.shuffle(&mut rand::rng());
+    }
+
+    pub(super) fn get_card_from_deck(&mut self, count: u8) -> Result<Vec<Card>, UnoError> {
+        let count = usize::from(count);
+        if count > self.deck.len() {
+            if count > self.deck.len() + self.discard.len().saturating_sub(1) {
+                return Err(UnoError::InsufficientCards);
+            }
+            self.add_from_discard();
+        }
+        let start = self.deck.len() - count;
+        Ok(self.deck.drain(start..).rev().collect())
+    }
+
+    fn add_from_discard(&mut self) {
+        let Some(top_card) = self.discard.pop() else {
+            return;
+        };
+        self.deck.append(&mut self.discard);
+        self.discard.push(top_card);
+        self.shuffle_deck();
     }
 }

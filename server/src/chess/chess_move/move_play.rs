@@ -167,7 +167,7 @@ impl Board {
         }
     }
 
-    pub  fn is_king_dead(self)-> bool{
+    pub  fn is_king_dead(&self)-> bool{
         return self.get_indivisual_piece_square(self.opponent(), King).is_empty();
     }
 
