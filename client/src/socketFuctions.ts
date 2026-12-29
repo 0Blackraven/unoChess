@@ -1,9 +1,7 @@
-import { useCachedMoves } from "./hooooooooooks/MoveCacheContext";
 import { useSocketContext } from "./hooooooooooks/SocketContext";
 
 export function useSocketFunctions() {
-  const { socket, cancelRequests } = useSocketContext();
-  const { clearCache } = useCachedMoves();
+  const { socket } = useSocketContext();
 
   function send(message: { type: "send_moves"; square: number } | { type: "movemade"; move: number }) {
     if (socket.current?.readyState !== WebSocket.OPEN) throw new Error("Socket not connected");
@@ -16,8 +14,6 @@ export function useSocketFunctions() {
 
   function moveMade(move: number) {
     send({ type: "movemade", move });
-    cancelRequests("Board position changed");
-    clearCache();
   }
 
   return { requestMoves, moveMade };

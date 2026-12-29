@@ -1,4 +1,5 @@
 import { useLayoutEffect, useRef, useState } from "react";
+import { applyMove, decodeMove, type Move } from "./moveUtils";
 import { ChessPiece } from "./chesspiece";
 import { useSocketContext } from "../../hooooooooooks/SocketContext";
 import { useSocketFunctions } from "../../socketFuctions";
@@ -80,35 +81,56 @@ const useFlipAnimation = (board: (string | null)[]) => {
 };
 
 const ChessBoardOverlay = () => {
-  const { waitForMoves } = useSocketContext();
+  const { isConnected, subscribeToMoves, waitForMoves, waitForConfirmation } = useSocketContext();
   const { requestMoves, moveMade } = useSocketFunctions();
-  const selection = useRef<Promise<number[]> | null>(null);
-  const [selectedPiece, setSelectedPiece] = useState<number|null>(null);
+  const selection = useRef<Promise<Move[]> | null>(null);
+  const submitting = useRef(false);
+  const [selectedPiece, setSelectedPiece] = useState<number | null>(null);
+  const [available, setAvailable] = useState<Move[]>([]);
+  const [whiteTurn, setWhiteTurn] = useState(true);
   const [board, setBoard] = useState(STARTINGPOS);
   const { cells, prepareSlide } = useFlipAnimation(board);
 
-  const handleClick = async (id: number) => {
-    if(selectedPiece === null && board[id] === null){
+  function clearSelection() {
+    selection.current = null;
+    setSelectedPiece(null);
+    setAvailable([]);
+  }
+
+  // Apply local and remote moves through the same broadcast path.
+  useLayoutEffect(() => {
+    return subscribeToMoves((encoded) => {
+      const move = decodeMove(encoded);
+      prepareSlide(move.from, move.to);
+      setBoard(previous => applyMove(previous, move));
+      setWhiteTurn(previous => !previous);
+      clearSelection();
+    });
+  }, [subscribeToMoves, prepareSlide]);
+
+  async function handleClick(id: number) {
+    if (!isConnected || submitting.current) return;
+    if (selectedPiece === id) {
+      clearSelection();
       return;
     }
 
-    if(selectedPiece === null){
+    const piece = board[id];
+    if (piece && (piece === piece.toUpperCase()) === whiteTurn) {
       setSelectedPiece(id);
-      const request = waitForMoves(id, () => requestMoves(id));
+      setAvailable([]);
+      const request = waitForMoves(id, () => requestMoves(id))
+        .then(moves => moves.map(decodeMove));
       selection.current = request;
-      request.catch(error => {
+      try {
+        const moves = await request;
+        if (selection.current === request) setAvailable(moves);
+      } catch (error) {
         if (selection.current === request) {
           console.error(error);
-          selection.current = null;
-          setSelectedPiece(null);
+          clearSelection();
         }
-      });
-      return;
-    }
-
-    if(selectedPiece === id){
-      selection.current = null;
-      setSelectedPiece(null);
+      }
       return;
     }
 
@@ -116,29 +138,27 @@ const ChessBoardOverlay = () => {
     if (!request) return;
     const moves = await request.catch(() => null);
     if (!moves || selection.current !== request) return;
-    const move = moves.find(encoded => (encoded & 63) === id);
-    if (move === undefined) return;
+    const move = moves.find(m => m.to === id && (!m.promotion || m.promotion === "Q"));
+    if (!move) return;
 
+    submitting.current = true;
     selection.current = null;
     try {
-      moveMade(move);
+      await waitForConfirmation(move.encoded, () => moveMade(move.encoded));
     } catch (error) {
       console.error(error);
-      setSelectedPiece(null);
-      return;
+    } finally {
+      submitting.current = false;
+      clearSelection();
     }
+  }
 
-    prepareSlide(selectedPiece, id);
-
-    setBoard(prev => {
-          const next = [...prev];
-          next[id] = next[selectedPiece];
-          next[selectedPiece] = null;
-
-          return next;
-    });
-
-    setSelectedPiece(null);
+  function highlight(id: number) {
+    if (!isConnected) return "";
+    if (selectedPiece === id) return "bg-yellow-400/50";
+    const move = available.find(m => m.to === id && !m.promotion);
+    if (!move) return "";
+    return move.captured || move.enPassant ? "bg-red-500/40" : "bg-green-500/40";
   }
 
   return (
@@ -147,7 +167,7 @@ const ChessBoardOverlay = () => {
         const piece = board[id];
         return (
           <div
-            className={`h-(--boardCellSize) w-(--boardCellSize) ${selectedPiece === id ? "bg-yellow-400/50" : ""}`}
+            className={`h-(--boardCellSize) w-(--boardCellSize) ${highlight(id)}`}
             id={String(id)}
             ref={(cell) => { cells.current[id] = cell; }}
             key={id}

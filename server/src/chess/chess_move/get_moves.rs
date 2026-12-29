@@ -20,7 +20,46 @@ use super::{
     },
 };
 
-pub fn get_king_moves(mg: &MoveGenerator, board: &Board) -> KingMoveList {
+/// Returns pseudo-legal moves for the active side's piece on the given square.
+pub fn get_moves(mg: &MoveGenerator, board: &Board, from: Square) -> Vec<ChessMove> {
+    if (board.my_pieces() & from.into_bitboard()).is_empty() {
+        return Vec::new();
+    }
+
+    let (mut moves, attacks) = match board.piece_list[from.idx()] {
+        Pieces::King => {
+            let mut list = get_king_moves(mg, board);
+            list.quiet_moves.extend(list.castles);
+            (list.quiet_moves, list.attacks)
+        }
+        Pieces::Queen => {
+            let list = get_queen_moves(mg, board, from);
+            (list.quiet_moves, list.attacks)
+        }
+        Pieces::Rook => {
+            let list = get_rook_moves(mg, board, from);
+            (list.quiet_moves, list.attacks)
+        }
+        Pieces::Bishop => {
+            let list = get_bishop_moves(mg, board, from);
+            (list.quiet_moves, list.attacks)
+        }
+        Pieces::Knight => {
+            let list = get_knight_moves(mg, board, from);
+            (list.quiet_moves, list.attacks)
+        }
+        Pieces::Pawn => {
+            let mut list = get_pawn_moves(mg, board, from);
+            list.single_push.extend(list.double_push);
+            (list.single_push, list.attacks)
+        }
+        Pieces::None => return Vec::new(),
+    };
+    moves.extend(attacks);
+    moves
+}
+
+fn get_king_moves(mg: &MoveGenerator, board: &Board) -> KingMoveList {
     let mut moves = mg.generate_king_moves(board);
     let from = board.king_square(board.myself());
     let mut list = KingMoveList::new();
@@ -73,7 +112,7 @@ fn append_moves(
     }
 }
 
-pub fn get_knight_moves(mg: &MoveGenerator, board: &Board, from: Square) -> KnightMoveList {
+fn get_knight_moves(mg: &MoveGenerator, board: &Board, from: Square) -> KnightMoveList {
     let moves = mg.generate_knight_moves(board, from.idx());
     let mut list = KnightMoveList::new();
     append_moves(
@@ -93,7 +132,7 @@ pub fn get_knight_moves(mg: &MoveGenerator, board: &Board, from: Square) -> Knig
     list
 }
 
-pub fn get_bishop_moves(mg: &MoveGenerator, board: &Board, from: Square) -> BishopMoveList {
+fn get_bishop_moves(mg: &MoveGenerator, board: &Board, from: Square) -> BishopMoveList {
     let moves = mg.generate_bishop_moves(board, from);
     let mut list = BishopMoveList::new();
     append_moves(
@@ -113,7 +152,7 @@ pub fn get_bishop_moves(mg: &MoveGenerator, board: &Board, from: Square) -> Bish
     list
 }
 
-pub fn get_rook_moves(mg: &MoveGenerator, board: &Board, from: Square) -> RookMoveList {
+fn get_rook_moves(mg: &MoveGenerator, board: &Board, from: Square) -> RookMoveList {
     let moves = mg.generate_rook_moves(board, from);
     let mut list = RookMoveList::new();
     append_moves(
@@ -127,7 +166,7 @@ pub fn get_rook_moves(mg: &MoveGenerator, board: &Board, from: Square) -> RookMo
     list
 }
 
-pub fn get_queen_moves(mg: &MoveGenerator, board: &Board, from: Square) -> QueenMoveList {
+fn get_queen_moves(mg: &MoveGenerator, board: &Board, from: Square) -> QueenMoveList {
     let moves = mg.generate_queen_moves(board, from);
     let mut list = QueenMoveList::new();
     append_moves(
@@ -147,7 +186,7 @@ pub fn get_queen_moves(mg: &MoveGenerator, board: &Board, from: Square) -> Queen
     list
 }
 
-pub fn get_pawn_moves(mg: &MoveGenerator, board: &Board, from: Square) -> PawnMoveList {
+fn get_pawn_moves(mg: &MoveGenerator, board: &Board, from: Square) -> PawnMoveList {
     let mut moves = mg.generate_pawn_moves(board, from);
     let mut list = PawnMoveList::new();
 

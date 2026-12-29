@@ -1,14 +1,7 @@
 use crate::chess::{
     base::{
-        bitboards::Bitboard,
-        castling_permissions::{CastleType, Permissions},
-        piece::Pieces,
-        side::Sides,
-        square::{BB_SQUARES, Square},
-    },
-    board::board::Board,
-    chess_move::def::ChessMove,
-    move_generation::structs::MoveGenerator,
+        bitboards::Bitboard, castling_permissions::{CastleType, Permissions}, piece::Pieces::{self, King}, side::Sides, square::{BB_SQUARES, Square},
+    }, board::board::Board, chess_move::def::ChessMove, move_generation::structs::MoveGenerator,
 };
 
 type PermissionsPerSquare = [u64; 64];
@@ -57,7 +50,7 @@ impl Board {
         self.game_state.increment_halfmove();
 
         if self.game_state.is_en_passant_some() {
-            self.game_state.reset_en_passant_sqaure();
+            self.clear_en_passant_square();
         }
 
         // captured piece is removed halfclock reset castling updated if needed
@@ -88,8 +81,7 @@ impl Board {
             }
 
             if is_double_step {
-                self.game_state
-                    .set_en_passant_square(Square::from(to as u8 ^ 8));
+                self.set_en_passant_square(Square::from(to as u8 ^ 8));
             }
         }
 
@@ -113,8 +105,6 @@ impl Board {
             self.game_state.fullmove_number += 1;
         }
 
-        self.swap_side();
-
         // let is_move_legal:bool = !mg.is_square_attacked(self, opponent, self.king_square(current_side));
 
         // if !is_move_legal {
@@ -124,7 +114,7 @@ impl Board {
         // is_move_legal
     }
 
-    fn unmake(&mut self) {
+    pub fn unmake(&mut self) {
         if let Some(previous_game_state) = self.history.pop_gameState() {
             self.game_state = previous_game_state;
         } else {
@@ -176,6 +166,11 @@ impl Board {
             put_piece(self, opponent, Pieces::Pawn, Square::from(to as u8 ^ 8));
         }
     }
+
+    pub  fn is_king_dead(self)-> bool{
+        return self.get_indivisual_piece_square(self.opponent(), King).is_empty();
+    }
+
 }
 
 fn remove_piece(board: &mut Board, side: Sides, piece: Pieces, square: Square) {
@@ -194,3 +189,4 @@ fn reverse_move(board: &mut Board, side: Sides, piece: Pieces, remove: Square, p
     remove_piece(board, side, piece, remove);
     put_piece(board, side, piece, put);
 }
+

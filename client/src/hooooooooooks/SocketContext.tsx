@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { useCachedMoves } from "./MoveCacheContext";
 
 const backendUrl = import.meta.env.VITE_BACKEND_URL;
@@ -9,8 +9,20 @@ type Pending = {
   reject: (error: Error) => void;
 };
 
+type Confirmation = {
+  move: number;
+  resolve: (move: number) => void;
+  reject: (error: Error) => void;
+};
+
 const useChessSocket = () => {
   const socketRef = useRef<WebSocket | null>(null);
+  const onMove = useRef<((encoded: number) => void) | null>(null);
+  const subscribeToMoves = useCallback((listener: (encoded: number) => void) => {
+    onMove.current = listener;
+    return () => { onMove.current = null; };
+  }, []);
+  const confirmation = useRef<Confirmation | null>(null);
   const pending = useRef(new Map<number, Pending>());
   const [isConnected, setIsConnected] = useState(false);
   const { getCache, setCache, clearCache } = useCachedMoves();
@@ -18,6 +30,8 @@ const useChessSocket = () => {
   function cancelRequests(reason: string) {
     for (const request of pending.current.values()) request.reject(new Error(reason));
     pending.current.clear();
+    confirmation.current?.reject(new Error(reason));
+    confirmation.current = null;
   }
 
   useEffect(() => {
@@ -38,15 +52,25 @@ const useChessSocket = () => {
         return;
       }
 
-      // Bare arrays encode the origin in bits 6–11. Empty arrays need a unique request.
-      const bare = Array.isArray(data);
-      if (!bare && data?.type !== "moves") return;
-      const moves = bare ? data : data.moves;
-      if (!Array.isArray(moves)) return;
-      const square = !bare ? data.square : moves.length
-        ? (moves[0] >>> 6) & 63
-        : requests.size === 1 ? requests.keys().next().value : undefined;
-      if (square === undefined) return;
+      if (data?.type === "error") {
+        cancelRequests(data.message);
+        return;
+      }
+
+      if (data?.type === "move") {
+        const current = confirmation.current;
+        if (current && current.move === data.move) {
+          current.resolve(data.move);
+          confirmation.current = null;
+        }
+        cancelRequests("Board position changed");
+        clearCache();
+        onMove.current?.(data.move);
+        return;
+      }
+
+      if (data?.type !== "moves" || !Array.isArray(data.moves)) return;
+      const { square, moves } = data as { square: number; moves: number[] };
       const request = requests.get(square);
       if (!request) return;
 
@@ -103,7 +127,26 @@ const useChessSocket = () => {
     return result;
   }
 
-  return { socket: socketRef, isConnected, waitForMoves, cancelRequests };
+  async function waitForConfirmation(move: number, send: () => void) {
+    if (confirmation.current) throw new Error("Move already pending");
+    let timeout: number | undefined;
+    try {
+      return await new Promise<number>((resolve, reject) => {
+        confirmation.current = { move, resolve, reject };
+        timeout = window.setTimeout(() => {
+          // A lost confirmation leaves the position unknown. Stop sending moves.
+          socketRef.current?.close();
+          reject(new Error("Move confirmation timed out"));
+        }, 5000);
+        send();
+      });
+    } finally {
+      window.clearTimeout(timeout);
+      confirmation.current = null;
+    }
+  }
+
+  return { socket: socketRef, isConnected, subscribeToMoves, waitForMoves, waitForConfirmation };
 };
 
 const SocketContext = createContext<ReturnType<typeof useChessSocket> | null>(null);

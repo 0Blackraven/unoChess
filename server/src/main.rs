@@ -11,7 +11,7 @@ use axum::{
     routing::get,
     serve,
 };
-use socket::init::websocket_handler;
+use socket::init::{SharedGame, websocket_handler};
 use tokio::{
     net::TcpListener,
     sync::RwLock,
@@ -29,7 +29,7 @@ async fn main() -> Result<()> {
 
     let app: Router<> = Router::new()
         .route("/", get(|| async {"Chess server is running!!"}))
-        .route("/ws", get(websocket_handler))
+        .route("/ws", get(websocket_handler).with_state(SharedGame::start()?))
         .nest("/api/rooms", room_routes(room_manager));
 
     let listener = TcpListener::bind("127.0.0.1:8080")

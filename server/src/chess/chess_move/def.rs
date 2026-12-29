@@ -32,6 +32,10 @@ const BIT_MASK: u32 = 0x1;
 pub struct ChessMove(u32);
 
 impl ChessMove {
+    pub fn encoded(self) -> u32 {
+        self.0
+    }
+
     pub fn get_piece(&self) -> Pieces {
         let index = (self.0 >> 12) & PIECE_MASK;
         Pieces::from(index as usize)

@@ -1,26 +1,13 @@
+import { Navigate, Route, Routes } from "react-router-dom"
+import Game from "./pages/Game"
+import Home from "./pages/Home"
 
-import Chessboard from "./component/chess/chessboard"
-import LeftSidebar from "./component/leftSidebar"
-import RightSidebar from "./component/rightSidebar"
-
-function App() {
-
-
+export default function App() {
   return (
-    <main className="bg-red-100 h-dvh w-dvw flex flex-row gap-8 p-4 justify-between">
-      <div className="h-full flex-1">
-        <LeftSidebar/>
-      </div>
-      <div className="flex items-center">
-        <div className=" bg-amber-400 flex">
-          <Chessboard/>
-        </div>
-      </div>
-      <div className="h-full flex-2">
-        <RightSidebar/>
-      </div>
-    </main>
+    <Routes>
+      <Route path="/" element={<Navigate to="/home" replace />} />
+      <Route path="/home" element={<Home />} />
+      <Route path="/game" element={<Game />} />
+    </Routes>
   )
 }
-
-export default App

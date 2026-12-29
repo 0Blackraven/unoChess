@@ -1,5 +1,3 @@
-import React from 'react'
-
 const LeftSidebar = () => {
   return (
     <div className='h-full w-full flex-col space-y-4'>
