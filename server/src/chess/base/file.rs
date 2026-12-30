@@ -1,5 +1,6 @@
 use std::ops::RangeInclusive;
 
+use crate::error::ChessError;
 use crate::chess::base::bitboards::Bitboard;
 
 #[derive(Copy, Clone, PartialEq, Eq, Ord, PartialOrd, Debug)]
@@ -45,7 +46,7 @@ impl From<usize> for File {
             5 => File::F,
             6 => File::G,
             7 => File::H,
-            _ => panic!("Invalid usize for File: {}", value),
+            _ => panic!("{}", ChessError::FileIndex(value)),
         }
     }
 }

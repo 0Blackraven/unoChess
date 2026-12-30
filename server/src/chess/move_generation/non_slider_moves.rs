@@ -92,14 +92,10 @@ impl MoveGenerator{
 }
 
 fn get_en_passant(board: &Board, attacks: Bitboard) -> Bitboard {
-    let mut result = Bitboard::empty();
-    if let Some(en_passant_sqaure) = board.game_state.en_passant() {
-        if attacks & en_passant_sqaure.into_bitboard() != Bitboard::empty() {
-            result = en_passant_sqaure.into_bitboard();
-        }
+    match board.en_passant_target() {
+        Some(target) => attacks & target.into_bitboard(),
+        None => Bitboard::empty(),
     }
-
-    result
 }
 
 fn generate_castling_moves(

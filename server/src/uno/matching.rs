@@ -1,7 +1,7 @@
 use super::{card::Card, uno_manager::UnoManager};
 
 impl UnoManager {
-    pub(super) fn match_cards(&self, card: &Card) -> bool {
+    pub fn match_cards(&self, card: &Card) -> bool {
         // Until Wild colour selection is implemented, an unset colour accepts any card.
         matches!(card, Card::Wild)
             || self.active_colour.is_none()

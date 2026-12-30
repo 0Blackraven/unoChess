@@ -1,5 +1,6 @@
 use std::ops::RangeInclusive;
 
+use crate::error::ChessError;
 use crate::chess::base::bitboards::Bitboard;
 
 
@@ -46,7 +47,7 @@ impl From<usize> for Rank {
             5 => Rank::R6,
             6 => Rank::R7,
             7 => Rank::R8,
-            _ => panic!("Invalid usize for Rank: {}", value),
+            _ => panic!("{}", ChessError::RankIndex(value)),
         }
     }
 }

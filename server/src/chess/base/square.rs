@@ -1,5 +1,6 @@
 use std::ops::{Div, Rem};
 
+use crate::error::ChessError;
 use crate::chess::base::{
     bitboards::Bitboard,
     file::File,
@@ -87,7 +88,7 @@ impl From<usize> for Square {
             52 => Square::E7, 53 => Square::F7, 54 => Square::G7, 55 => Square::H7,
             56 => Square::A8, 57 => Square::B8, 58 => Square::C8, 59 => Square::D8,
             60 => Square::E8, 61 => Square::F8, 62 => Square::G8, 63 => Square::H8,
-            _ => panic!("Invalid usize for Square: {}", value),
+            _ => panic!("{}", ChessError::SquareIndex(value)),
         }
     }
 }
@@ -121,7 +122,7 @@ impl From<Bitboard> for Square {
     fn from(bb: Bitboard) -> Self {
         assert!(
             bb.count_ones() == 1,
-            "Bitboard must contain exactly one set bit"
+            "{}", ChessError::InvalidSquareMask
         );
         Square::from(bb.trailing_zeros() as usize)
     }

@@ -1,4 +1,6 @@
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "snake_case")]
 pub enum Color {
     Red,
     Blue,
@@ -7,15 +9,17 @@ pub enum Color {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(serde::Serialize)]
+#[serde(tag = "kind", content = "value", rename_all = "snake_case")]
 pub enum Card {
-    Number(Color, u8),
+    Number(Color, usize),
     Reverse(Color),
     DrawTwo(Color),
     Wild,
 }
 
 impl Card {
-    pub fn get_number(&self) -> Option<u8> {
+    pub fn get_number(&self) -> Option<usize> {
         match self {
             Card::Number(_, n ) => Some(*n),
             _ => None

@@ -1,20 +1,18 @@
-use super::{
-    card::Card,
-    uno_manager::{UnoError, UnoManager},
-};
+use super::{card::Card, uno_manager::UnoManager};
+use crate::error::UnoError;
 
 impl UnoManager {
     pub fn top_card(&self) -> Option<Card> {
         self.discard.last().copied()
     }
 
-    pub(super) fn add_to_discard(&mut self, card: Card) {
+    pub fn add_to_discard(&mut self, card: Card) {
         self.active_colour = card.get_colour();
         self.active_number = card.get_number();
         self.discard.push(card);
     }
 
-    pub(super) fn initialize_discard(&mut self) -> Result<(), UnoError> {
+    pub fn initialize_discard(&mut self) -> Result<(), UnoError> {
         let index = self
             .deck
             .iter()

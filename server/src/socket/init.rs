@@ -1,75 +1,179 @@
+use std::{collections::HashMap, sync::Arc};
+
 use axum::{
     extract::{
-        State,
+        Path, Query, State,
         ws::{Message, WebSocket, WebSocketUpgrade},
     },
-    response::IntoResponse,
+    http::StatusCode,
+    response::{IntoResponse, Response as HttpResponse},
 };
-use tokio::sync::{broadcast, mpsc, oneshot};
+use serde::Deserialize;
+use tokio::{
+    sync::{Semaphore, mpsc},
+    task::JoinHandle,
+};
+use uuid::Uuid;
 
-use super::{handler::handle_request, messages::Response};
-use crate::chess::{board::board::Board, move_generation::structs::MoveGenerator};
+use super::{
+    handler::{Delivery, handle_request},
+    messages::{GameView, Response},
+};
+use crate::error::{RoomError, SocketError};
+use crate::{game::gameManager::GameManager, room::manager::SharedRoomManager, uno::hand::Player};
 
-struct Command {
-    text: String,
-    reply: oneshot::Sender<Option<Response>>,
+enum Command {
+    Join(Uuid, Player, mpsc::Sender<String>),
+    Request(Uuid, String),
+    Leave(Uuid),
 }
 
-#[derive(Clone)]
-pub struct SharedGame {
-    requests: mpsc::Sender<Command>,
-    moves: broadcast::Sender<u32>,
+struct Client {
+    player: Player,
+    outgoing: mpsc::Sender<String>,
 }
 
-impl SharedGame {
-    pub fn start() -> anyhow::Result<Self> {
-        let mut board = Board::new();
-        board.fen_setup(None)?;
-        let generator = MoveGenerator::new();
-        let (requests, mut inbox) = mpsc::channel::<Command>(64);
-        let (moves, _) = broadcast::channel(512);
-        let updates = moves.clone();
+impl Client {
+    fn send(&self, response: &Response) -> bool {
+        let Ok(json) = serde_json::to_string(response) else {
+            return false;
+        };
+        self.outgoing.try_send(json).is_ok()
+    }
 
-        // Only this task owns the board. Process every client's requests in order.
-        tokio::spawn(async move {
-            while let Some(command) = inbox.recv().await {
-                let response = handle_request(&mut board, &generator, &command.text);
-                let private_reply = match response {
-                    Response::Move { r#move: encoded } => {
-                        // The sender also receives the broadcast, so don't echo it twice.
-                        let _ = updates.send(encoded);
-                        None
-                    }
-                    other => Some(other),
-                };
-                let _ = command.reply.send(private_reply);
-            }
-        });
-
-        Ok(Self { requests, moves })
+    fn send_state(&self, game: &GameManager) -> bool {
+        self.send(&Response::State {
+            state: GameView::for_client(game, self.player),
+        })
     }
 }
 
-pub async fn websocket_handler(
-    State(game): State<SharedGame>,
-    ws: WebSocketUpgrade,
-) -> impl IntoResponse {
-    let updates = game.moves.subscribe();
-    ws.on_failed_upgrade(|error| eprintln!("WebSocket upgrade failed: {error}"))
-        .on_upgrade(move |socket| handle_socket(socket, game.requests, updates))
+// The room owns the task so deleting a room also closes its live connections.
+pub struct RoomGame {
+    requests: mpsc::Sender<Command>,
+    task: JoinHandle<()>,
+    seats: [Arc<Semaphore>; 2],
 }
 
-async fn handle_socket(
-    mut socket: WebSocket,
-    requests: mpsc::Sender<Command>,
-    mut updates: broadcast::Receiver<u32>,
-) {
+impl Drop for RoomGame {
+    fn drop(&mut self) {
+        self.task.abort();
+    }
+}
+
+impl RoomGame {
+    pub fn start() -> Self {
+        let (requests, mut inbox) = mpsc::channel(64);
+        let mut game = GameManager::new();
+        let mut clients = HashMap::<Uuid, Client>::new();
+
+        // One task owns both the game and the seat assignments. Each connection
+        // has one ordered queue for public events and its own private responses.
+        let task = tokio::spawn(async move {
+            while let Some(command) = inbox.recv().await {
+                match command {
+                    Command::Join(id, player, outgoing) => {
+                        clients.retain(|_, client| !client.outgoing.is_closed());
+                        let client = Client { player, outgoing };
+                        if client.send_state(&game) {
+                            clients.insert(id, client);
+                        }
+                    }
+                    Command::Leave(id) => {
+                        clients.remove(&id);
+                    }
+                    Command::Request(id, text) => {
+                        let Some(client) = clients.get(&id) else {
+                            continue;
+                        };
+                        let delivery = handle_request(&mut game, client.player, &text)
+                            .unwrap_or_else(|error| {
+                                Delivery::Private(Response::Error {
+                                    message: error.to_string(),
+                                })
+                            });
+                        match delivery {
+                            Delivery::Private(response) => {
+                                if !client.send(&response) {
+                                    clients.remove(&id);
+                                }
+                            }
+                            Delivery::Broadcast(event) => {
+                                // Drop slow clients instead of silently skipping a move.
+                                clients.retain(|_, c| c.send(&event) && c.send_state(&game));
+                            }
+                        }
+                    }
+                }
+            }
+        });
+        Self {
+            requests,
+            task,
+            seats: std::array::from_fn(|_| Arc::new(Semaphore::new(1))),
+        }
+    }
+}
+
+#[derive(Deserialize)]
+pub struct ConnectionQuery {
+    player_id: String,
+}
+
+pub async fn websocket_handler(
+    State(rooms): State<SharedRoomManager>,
+    Path(room_id): Path<String>,
+    Query(query): Query<ConnectionQuery>,
+    ws: WebSocketUpgrade,
+) -> HttpResponse {
+    let (requests, player, seat) = {
+        let registry = rooms.read().await;
+        let Some(room) = registry.get_room(&room_id) else {
+            return (StatusCode::NOT_FOUND, RoomError::NotFound.to_string()).into_response();
+        };
+        // Bind this connection once. Individual messages cannot change room or seat.
+        let Some(player) = room.player_for_id(&query.player_id) else {
+            return (StatusCode::FORBIDDEN, RoomError::NotMember.to_string()).into_response();
+        };
+        // Reserve the seat before upgrading, including concurrent connection attempts.
+        let index = match player {
+            Player::Player1 => 0,
+            Player::Player2 => 1,
+        };
+        let Ok(seat) = room.game.seats[index].clone().try_acquire_owned() else {
+            return (
+                StatusCode::CONFLICT,
+                RoomError::AlreadyConnected.to_string(),
+            )
+                .into_response();
+        };
+        (room.game.requests.clone(), player, seat)
+    };
+    ws.on_failed_upgrade(|error| eprintln!("{}: {error}", SocketError::UpgradeFailed))
+        .on_upgrade(move |socket| async move {
+            let _seat = seat;
+            handle_socket(socket, requests, player).await;
+        })
+}
+
+async fn handle_socket(mut socket: WebSocket, requests: mpsc::Sender<Command>, player: Player) {
+    let id = Uuid::new_v4();
+    let (outgoing, mut replies) = mpsc::channel(64);
+    if requests
+        .send(Command::Join(id, player, outgoing))
+        .await
+        .is_err()
+    {
+        return;
+    }
+
     loop {
-        let response = tokio::select! {
-            biased;
-            update = updates.recv() => {
-                let Ok(encoded) = update else { break };
-                Response::Move { r#move: encoded }
+        tokio::select! {
+            reply = replies.recv() => {
+                let Some(json) = reply else { break };
+                if socket.send(Message::Text(json.into())).await.is_err() {
+                    break;
+                }
             }
             message = socket.recv() => {
                 let text = match message {
@@ -77,22 +181,11 @@ async fn handle_socket(
                     Some(Ok(Message::Close(_))) | Some(Err(_)) | None => break,
                     _ => continue,
                 };
-                let (reply, result) = oneshot::channel();
-                if requests.send(Command { text, reply }).await.is_err() {
+                if requests.send(Command::Request(id, text)).await.is_err() {
                     break;
                 }
-                match result.await {
-                    Ok(Some(response)) => response,
-                    Ok(None) => continue,
-                    Err(_) => break,
-                }
             }
-        };
-        let Ok(json) = serde_json::to_string(&response) else {
-            break;
-        };
-        if socket.send(Message::Text(json.into())).await.is_err() {
-            break;
         }
     }
+    let _ = requests.send(Command::Leave(id)).await;
 }

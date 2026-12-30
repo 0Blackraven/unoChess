@@ -23,6 +23,15 @@ impl Board {
         self.game_state.active_side
     }
 
+    /// A skipped turn can leave a target belonging to the other side.
+    pub fn en_passant_target(&self) -> Option<Square> {
+        let rank = match self.myself() {
+            Sides::White => Rank::R6,
+            Sides::Black => Rank::R3,
+        };
+        self.game_state.en_passant().filter(|target| target.get_rank() == rank)
+    }
+
     pub fn opponent(&self) -> Sides {
         self.game_state.active_side.other()
     }

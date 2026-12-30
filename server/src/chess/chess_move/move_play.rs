@@ -1,3 +1,4 @@
+use crate::error::ChessError;
 use crate::chess::{
     base::{
         bitboards::Bitboard, castling_permissions::{CastleType, Permissions}, piece::Pieces::{self, King}, side::Sides, square::{BB_SQUARES, Square},
@@ -97,7 +98,7 @@ impl Board {
                 Square::C1 => self.move_piece(Pieces::Rook, current_side, Square::A1, Square::D1),
                 Square::G8 => self.move_piece(Pieces::Rook, current_side, Square::H8, Square::F8),
                 Square::C8 => self.move_piece(Pieces::Rook, current_side, Square::A8, Square::D8),
-                _ => panic!("Error moving rook during castling."),
+                _ => panic!("{}", ChessError::InvalidCastle),
             }
         }
 
@@ -154,7 +155,7 @@ impl Board {
                 Square::C8 => {
                     reverse_move(self, current_side, Pieces::Rook, Square::D8, Square::A8)
                 }
-                _ => panic!("Error: Reversing castling rook move."),
+                _ => panic!("{}", ChessError::InvalidCastleUndo),
             };
         }
 

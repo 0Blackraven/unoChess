@@ -2,24 +2,18 @@ use super::{
     card::{Card, Color},
     hand::Player,
 };
+use crate::error::UnoError;
 
 const STARTING_HAND_SIZE: usize = 5;
 
-#[derive(Debug, PartialEq, Eq)]
-pub enum UnoError {
-    InsufficientCards,
-    InvalidCardIndex,
-    InvalidMove,
-}
-
 // make private
 pub struct UnoManager {
-    pub(super) active_colour: Option<Color>,
-    pub(super) active_number: Option<u8>,
-    pub(super) deck: Vec<Card>,
-    pub(super) player1: Vec<Card>,
-    pub(super) player2: Vec<Card>,
-    pub(super) discard: Vec<Card>,
+    pub active_colour: Option<Color>,
+    pub active_number: Option<usize>,
+    pub deck: Vec<Card>,
+    pub player1: Vec<Card>,
+    pub player2: Vec<Card>,
+    pub discard: Vec<Card>,
 }
 
 impl UnoManager {
@@ -35,7 +29,7 @@ impl UnoManager {
         uno.shuffle_deck();
         uno.deal_cards(STARTING_HAND_SIZE);
         uno.initialize_discard()
-            .expect("The starting deck must contain a number card after dealing");
+            .unwrap_or_else(|e| panic!("{}: {e:?}", UnoError::InitialDiscard));
         uno
     }
 
