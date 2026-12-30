@@ -7,6 +7,9 @@ use crate::chess::{
     chess_move::def::ChessMove,
 };
 
+pub const HALFMOVE_LIMIT: u8 = 100;
+pub const FULLMOVE_LIMIT: u16 = 2048;
+
 #[derive(Clone, Copy)]
 pub struct GameState {
     pub active_side: Sides,

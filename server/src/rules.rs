@@ -61,7 +61,9 @@
 // - If the opponent cannot play a valid Reverse card, the player who captured the king wins.
 // - Six consecutive turns without chess movement result in a draw.
 // - A normal chess move resets the consecutive card-only turn counter.
-// - Standard chess draw conditions such as stalemate, threefold repetition, insufficient material and the fifty-move rule do not apply.
+// - A halfmove clock of 100 or a fullmove number of 2048 ends the game in a draw unless a king was captured.
+// - Card-only turns leave both chess counters unchanged.
+// - Stalemate, threefold repetition and insufficient material do not end the game.
 // - Emptying the UNO hand does not result in victory.
 // - There is no UNO calling mechanic or associated penalty.
 // - Draw Two stacking is not supported.

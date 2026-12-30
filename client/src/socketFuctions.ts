@@ -1,20 +1,17 @@
-import { useSocketContext } from "./hooooooooooks/SocketContext";
+import type { Colour } from "./component/Card"
+import { useSocketContext } from "./hooooooooooks/SocketContext"
 
 export function useSocketFunctions() {
-  const { socket } = useSocketContext();
+  const { send } = useSocketContext()
 
-  function send(message: { type: "send_moves"; square: number } | { type: "movemade"; move: number }) {
-    if (socket.current?.readyState !== WebSocket.OPEN) throw new Error("Socket not connected");
-    socket.current.send(JSON.stringify(message));
+  return {
+    getState: () => send({ type: "get_state" }),
+    playCard: (index: number) => send({ type: "play_card", index }),
+    chooseColour: (colour: Colour) => send({ type: "choose_colour", colour }),
+    discardTwo: (first: number, second: number) => send({ type: "discard_two", first, second }),
+    forcedDiscard: (index: number) => send({ type: "forced_discard", index }),
+    confirmSkip: () => send({ type: "confirm_skip" }),
+    requestMoves: (square: number) => send({ type: "send_moves", square }),
+    moveMade: (move: number) => send({ type: "movemade", move }),
   }
-
-  function requestMoves(square: number) {
-    send({ type: "send_moves", square });
-  }
-
-  function moveMade(move: number) {
-    send({ type: "movemade", move });
-  }
-
-  return { requestMoves, moveMade };
 }

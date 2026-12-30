@@ -2,8 +2,9 @@ use anyhow::Result;
 
 use super::{
     gameManager::GameManager,
-    gamePhase::{GamePhase, GameResult},
+    gamePhase::{DrawReason, GamePhase, GameResult},
 };
+use crate::chess::board::gamestate::{FULLMOVE_LIMIT, HALFMOVE_LIMIT};
 
 const CARD_ONLY_DRAW_LIMIT: u8 = 6;
 
@@ -15,6 +16,11 @@ pub enum TurnAction {
 
 impl GameManager {
     pub fn begin_turn(&mut self) {
+        // Also check the clocks when loading a position already at the limit.
+        if let Some(reason) = self.draw_reason() {
+            self.phase = GamePhase::GameOver(GameResult::Draw(reason));
+            return;
+        }
         // Chess mobility is checked only after a matching card is committed.
         self.phase = if self
             .uno
@@ -25,6 +31,18 @@ impl GameManager {
         } else {
             GamePhase::UnoTurn
         };
+    }
+
+    fn draw_reason(&self) -> Option<DrawReason> {
+        if self.board.game_state.halfmove_clock >= HALFMOVE_LIMIT {
+            Some(DrawReason::HalfmoveLimit)
+        } else if self.board.game_state.fullmove_number >= FULLMOVE_LIMIT {
+            Some(DrawReason::FullmoveLimit)
+        } else if self.consecutive_card_plays >= CARD_ONLY_DRAW_LIMIT {
+            Some(DrawReason::CardOnly)
+        } else {
+            None
+        }
     }
 
     pub fn end_turn(&mut self, action: TurnAction) -> Result<()> {
@@ -49,8 +67,6 @@ impl GameManager {
         if self.board.is_king_dead() {
             // King recovery is deferred until Reverse is implemented.
             self.phase = GamePhase::GameOver(GameResult::Winner(self.board.myself()));
-        } else if self.consecutive_card_plays >= CARD_ONLY_DRAW_LIMIT {
-            self.phase = GamePhase::GameOver(GameResult::Draw);
         } else {
             self.board.change_side();
             self.begin_turn();

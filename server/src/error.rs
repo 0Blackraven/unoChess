@@ -43,7 +43,7 @@ impl fmt::Display for UnoError {
         match self {
             Self::InsufficientCards => f.write_str("Insufficient cards"),
             Self::InvalidCardIndex => f.write_str("Invalid card index"),
-            Self::InvalidMove => f.write_str("Card does not match the active discard"),
+            Self::InvalidMove => f.write_str("Cards do not match UNO rules"),
             Self::EmptyDiscard => f.write_str("Discard pile is empty"),
             Self::MissingNumberCard => f.write_str("Missing initial number card"),
             Self::InitialDeal => f.write_str("The starting deck must cover both hands"),
@@ -59,8 +59,6 @@ impl std::error::Error for UnoError {}
 #[derive(Debug, PartialEq, Eq)]
 pub enum ChessError {
     InvalidMove,
-    HistoryFull,
-    ClockFull,
     InvalidSquare,
     StartingPosition,
     InvalidCastle,
@@ -75,8 +73,6 @@ impl fmt::Display for ChessError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::InvalidMove => f.write_str("Invalid chess move"),
-            Self::HistoryFull => f.write_str("Chess history full"),
-            Self::ClockFull => f.write_str("Halfmove clock full"),
             Self::InvalidSquare => f.write_str("Invalid square"),
             Self::StartingPosition => f.write_str("Invalid built-in starting position"),
             Self::InvalidCastle => f.write_str("Error moving rook during castling."),
@@ -132,6 +128,7 @@ pub enum RoomError {
     OwnRoom,
     NotMember,
     AlreadyConnected,
+    WaitingForOpponent,
 }
 
 impl fmt::Display for RoomError {
@@ -143,6 +140,7 @@ impl fmt::Display for RoomError {
             Self::OwnRoom => f.write_str("You cannot join your own room"),
             Self::NotMember => f.write_str("Player not in room"),
             Self::AlreadyConnected => f.write_str("Player already connected"),
+            Self::WaitingForOpponent => f.write_str("Waiting for the other player to connect"),
         }
     }
 }

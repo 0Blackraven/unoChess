@@ -13,5 +13,13 @@ pub enum GamePhase {
 
 pub enum GameResult {
     Winner(Sides),
-    Draw
+    Draw(DrawReason),
+}
+
+#[derive(Clone, Copy, serde::Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum DrawReason {
+    CardOnly,
+    HalfmoveLimit,
+    FullmoveLimit,
 }

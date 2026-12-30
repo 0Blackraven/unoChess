@@ -4,7 +4,7 @@ use crate::{
     chess::base::side::Sides,
     game::{
         gameManager::GameManager,
-        gamePhase::{GamePhase, GameResult},
+        gamePhase::{DrawReason, GamePhase, GameResult},
     },
     uno::{
         card::{Card, Color},
@@ -74,10 +74,17 @@ pub enum Response {
 // Construct a separate view for each socket. Never serialize GameManager itself.
 #[derive(Serialize)]
 pub struct GameView {
+    ready: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    fen: Option<String>,
     role: &'static str,
     active_side: &'static str,
     phase: &'static str,
     result: Option<&'static str>,
+    draw_reason: Option<DrawReason>,
+    deck_count: usize,
+    halfmove_clock: u8,
+    fullmove_number: u16,
     current_card: Card,
     active_colour: Option<Color>,
     active_number: Option<usize>,
@@ -99,7 +106,7 @@ fn side(player: Player) -> &'static str {
 }
 
 impl GameView {
-    pub fn for_client(game: &GameManager, player: Player) -> Self {
+    pub fn for_client(game: &GameManager, player: Player, ready: bool, snapshot: bool) -> Self {
         let active = game.get_active_player();
         let phase = match game.get_phase() {
             GamePhase::UnoTurn => "uno_turn",
@@ -111,14 +118,20 @@ impl GameView {
             GamePhase::TurnComplete => "turn_complete",
             GamePhase::GameOver(_) => "game_over",
         };
-        let result = match game.get_phase() {
-            GamePhase::GameOver(GameResult::Winner(Sides::White)) => Some("white"),
-            GamePhase::GameOver(GameResult::Winner(Sides::Black)) => Some("black"),
-            GamePhase::GameOver(GameResult::Draw) => Some("draw"),
-            _ => None,
+        let (result, draw_reason) = match game.get_phase() {
+            GamePhase::GameOver(GameResult::Winner(Sides::White)) => (Some("white"), None),
+            GamePhase::GameOver(GameResult::Winner(Sides::Black)) => (Some("black"), None),
+            GamePhase::GameOver(GameResult::Draw(reason)) => (Some("draw"), Some(*reason)),
+            _ => (None, None),
         };
         let mine = player == active;
         Self {
+            ready,
+            fen: snapshot.then(|| game.board.create_fen()),
+            deck_count: game.uno.deck.len(),
+            halfmove_clock: game.board.game_state.halfmove_clock,
+            fullmove_number: game.board.game_state.fullmove_number,
+            draw_reason,
             role: side(player),
             active_side: side(active),
             phase,
@@ -132,7 +145,7 @@ impl GameView {
             hand: game.uno.get_hand(player).to_vec(),
             playable_cards: mine.then(|| game.get_playable_cards()),
             message: (mine && matches!(game.get_phase(), GamePhase::ForcedDiscard))
-                .then_some("No matching cards available. Discard any card."),
+                .then_some("NO CARD MATCHES FOUND YOUR CARD WILL BE DISCARDED"),
         }
     }
 }

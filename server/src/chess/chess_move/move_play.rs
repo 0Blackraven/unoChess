@@ -33,7 +33,7 @@ impl Board {
     pub fn make(&mut self, mov: ChessMove, mg: &MoveGenerator) {
         let mut current_game_state = self.game_state;
         current_game_state.next_move = mov;
-        self.history.push_gameState(current_game_state);
+        self.history.push(current_game_state);
         let current_side = self.myself();
         let opponent = self.opponent();
 
@@ -116,7 +116,7 @@ impl Board {
     }
 
     pub fn unmake(&mut self) {
-        if let Some(previous_game_state) = self.history.pop_gameState() {
+        if let Some(previous_game_state) = self.history.pop() {
             self.game_state = previous_game_state;
         } else {
             return;

@@ -1,7 +1,7 @@
 use anyhow::{Result, ensure};
 
 use super::messages::{GameView, Request, Response};
-use crate::error::{ChessError, GameError, SocketError};
+use crate::error::{ChessError, GameError, RoomError, SocketError};
 use crate::{chess::base::square::Square, game::gameManager::GameManager, uno::hand::Player};
 
 pub enum Delivery {
@@ -9,14 +9,20 @@ pub enum Delivery {
     Broadcast(Response),
 }
 
-pub fn handle_request(game: &mut GameManager, player: Player, text: &str) -> Result<Delivery> {
+pub fn handle_request(
+    game: &mut GameManager,
+    player: Player,
+    text: &str,
+    ready: bool,
+) -> Result<Delivery> {
     let request = serde_json::from_str::<Request>(text).map_err(|_| SocketError::InvalidRequest)?;
     if matches!(request, Request::GetState) {
         return Ok(Delivery::Private(Response::State {
-            state: GameView::for_client(game, player),
+            state: GameView::for_client(game, player, ready, true),
         }));
     }
 
+    ensure!(ready, RoomError::WaitingForOpponent);
     ensure!(player == game.get_active_player(), GameError::NotYourTurn);
     let event = match request {
         Request::GetState => unreachable!(),

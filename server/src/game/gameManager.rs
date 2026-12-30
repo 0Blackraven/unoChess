@@ -81,14 +81,6 @@ impl GameManager {
             .into_iter()
             .find(|m| m.encoded() == encoded)
             .ok_or(ChessError::InvalidMove)?;
-        ensure!(
-            self.board.history.count < self.board.history.list.len(),
-            ChessError::HistoryFull
-        );
-        ensure!(
-            self.board.game_state.halfmove_clock < u8::MAX,
-            ChessError::ClockFull
-        );
         self.board.make(mov, &self.move_generator);
         self.end_turn(TurnAction::ChessMove)
     }

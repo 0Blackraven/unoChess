@@ -41,10 +41,19 @@ impl Client {
         self.outgoing.try_send(json).is_ok()
     }
 
-    fn send_state(&self, game: &GameManager) -> bool {
+    fn send_state(&self, game: &GameManager, ready: bool, snapshot: bool) -> bool {
         self.send(&Response::State {
-            state: GameView::for_client(game, self.player),
+            state: GameView::for_client(game, self.player, ready, snapshot),
         })
+    }
+}
+
+// Only a joining socket needs a position. Its peer already has the board.
+fn notify_presence(clients: &mut HashMap<Uuid, Client>, game: &GameManager, joining: Option<Uuid>) {
+    let ready = clients.len() == 2;
+    clients.retain(|id, client| client.send_state(game, ready, Some(*id) == joining));
+    if ready && clients.len() == 1 {
+        clients.retain(|_, client| client.send_state(game, false, false));
     }
 }
 
@@ -62,6 +71,10 @@ impl Drop for RoomGame {
 }
 
 impl RoomGame {
+    pub fn host_connected(&self) -> bool {
+        self.seats[0].available_permits() == 0
+    }
+
     pub fn start() -> Self {
         let (requests, mut inbox) = mpsc::channel(64);
         let mut game = GameManager::new();
@@ -74,19 +87,21 @@ impl RoomGame {
                 match command {
                     Command::Join(id, player, outgoing) => {
                         clients.retain(|_, client| !client.outgoing.is_closed());
-                        let client = Client { player, outgoing };
-                        if client.send_state(&game) {
-                            clients.insert(id, client);
-                        }
+                        clients.insert(id, Client { player, outgoing });
+                        notify_presence(&mut clients, &game, Some(id));
                     }
                     Command::Leave(id) => {
-                        clients.remove(&id);
+                        if clients.remove(&id).is_some() {
+                            notify_presence(&mut clients, &game, None);
+                        }
                     }
                     Command::Request(id, text) => {
                         let Some(client) = clients.get(&id) else {
                             continue;
                         };
-                        let delivery = handle_request(&mut game, client.player, &text)
+                        let ready =
+                            clients.len() == 2 && clients.values().all(|c| !c.outgoing.is_closed());
+                        let delivery = handle_request(&mut game, client.player, &text, ready)
                             .unwrap_or_else(|error| {
                                 Delivery::Private(Response::Error {
                                     message: error.to_string(),
@@ -96,11 +111,17 @@ impl RoomGame {
                             Delivery::Private(response) => {
                                 if !client.send(&response) {
                                     clients.remove(&id);
+                                    notify_presence(&mut clients, &game, None);
                                 }
                             }
                             Delivery::Broadcast(event) => {
                                 // Drop slow clients instead of silently skipping a move.
-                                clients.retain(|_, c| c.send(&event) && c.send_state(&game));
+                                clients.retain(|_, c| {
+                                    c.send(&event) && c.send_state(&game, true, false)
+                                });
+                                if clients.len() < 2 {
+                                    notify_presence(&mut clients, &game, None);
+                                }
                             }
                         }
                     }
@@ -152,7 +173,13 @@ pub async fn websocket_handler(
     ws.on_failed_upgrade(|error| eprintln!("{}: {error}", SocketError::UpgradeFailed))
         .on_upgrade(move |socket| async move {
             let _seat = seat;
+            if player == Player::Player1 {
+                rooms.write().await.set_host_connected(&room_id, true);
+            }
             handle_socket(socket, requests, player).await;
+            if player == Player::Player1 {
+                rooms.write().await.set_host_connected(&room_id, false);
+            }
         })
 }
 

@@ -1,170 +1,147 @@
-import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
-import { useCachedMoves } from "./MoveCacheContext";
+import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react"
+import { parseFen } from "../component/chess/helperFunctions"
+import type { GameRequest } from "../gameTypes"
+import { socketUrl } from "../rooms"
+import { useGame } from "./GameContext"
+import { useCachedMoves } from "./MoveCacheContext"
 
-const backendUrl = import.meta.env.VITE_BACKEND_URL;
+type Status = "connecting" | "connected" | "reconnecting" | "offline"
 
-type Pending = {
-  promise: Promise<number[]>;
-  resolve: (moves: number[]) => void;
-  reject: (error: Error) => void;
-};
+function useRoomSocket(room: string) {
+  const { dispatch } = useGame()
+  const { getCache, setCache, clearCache } = useCachedMoves()
+  const socket = useRef<WebSocket | null>(null)
+  const pending = useRef<number | null>(null)
+  const [busy, setBusy] = useState(false)
+  const [status, setStatus] = useState<Status>("connecting")
+  const [started, setStarted] = useState(false)
+  const [error, setError] = useState("")
+  const [attempt, setAttempt] = useState(0)
+  const [options, setOptions] = useState<{ square: number; moves: number[] } | null>(null)
 
-type Confirmation = {
-  move: number;
-  resolve: (move: number) => void;
-  reject: (error: Error) => void;
-};
-
-const useChessSocket = () => {
-  const socketRef = useRef<WebSocket | null>(null);
-  const onMove = useRef<((encoded: number) => void) | null>(null);
-  const subscribeToMoves = useCallback((listener: (encoded: number) => void) => {
-    onMove.current = listener;
-    return () => { onMove.current = null; };
-  }, []);
-  const confirmation = useRef<Confirmation | null>(null);
-  const pending = useRef(new Map<number, Pending>());
-  const [isConnected, setIsConnected] = useState(false);
-  const { getCache, setCache, clearCache } = useCachedMoves();
-
-  function cancelRequests(reason: string) {
-    for (const request of pending.current.values()) request.reject(new Error(reason));
-    pending.current.clear();
-    confirmation.current?.reject(new Error(reason));
-    confirmation.current = null;
-  }
+  const finish = useCallback(() => {
+    if (pending.current !== null) window.clearTimeout(pending.current)
+    pending.current = null
+    setBusy(false)
+  }, [])
 
   useEffect(() => {
-    const socket = new WebSocket(backendUrl || "ws://localhost:8080/ws");
-    socketRef.current = socket;
-    const controller = new AbortController();
-    const { signal } = controller;
-    const requests = pending.current;
+    const controller = new AbortController()
+    const { signal } = controller
+    let retries = 0
+    let retryTimer: number | undefined
+    let connectTimer: number | undefined
 
-    socket.addEventListener("open", () => setIsConnected(true), { signal });
+    function connect() {
+      const ws = new WebSocket(socketUrl(room))
+      socket.current = ws
+      connectTimer = window.setTimeout(() => ws.close(), 8000)
 
-    socket.addEventListener("message", (event) => {
-      if (typeof event.data !== "string") return;
-      let data;
-      try {
-        data = JSON.parse(event.data);
-      } catch {
-        return;
-      }
-
-      if (data?.type === "error") {
-        cancelRequests(data.message);
-        return;
-      }
-
-      if (data?.type === "move") {
-        const current = confirmation.current;
-        if (current && current.move === data.move) {
-          current.resolve(data.move);
-          confirmation.current = null;
+      ws.addEventListener("message", event => {
+        try {
+          const data = JSON.parse(event.data)
+          if (data.type === "error") {
+            setError(data.message)
+            finish()
+          } else if (data.type === "state") {
+            const board = data.fen === undefined ? undefined : parseFen(data.fen)
+            window.clearTimeout(connectTimer)
+            retries = 0
+            setStatus("connected")
+            if (data.ready) setStarted(true)
+            setError("")
+            finish()
+            clearCache()
+            setOptions(null)
+            dispatch({ type: "state", view: data, board })
+          } else if (data.type === "move") {
+            clearCache()
+            setOptions(null)
+            dispatch({ type: "move", move: data.move })
+          } else if (data.type === "moves") {
+            const { square, moves } = data
+            if (!Array.isArray(moves) || !moves.every(move => Number.isInteger(move) &&
+              move >= 0 && move <= 0xffff_ffff && ((move >>> 6) & 63) === square)) {
+              throw new Error("Invalid moves")
+            }
+            setCache(square, moves)
+            setOptions({ square, moves })
+            finish()
+          }
+          // Other public events are followed by a personalized state for each seat.
+        } catch {
+          setError("Invalid response. Restoring the position…")
+          ws.close()
         }
-        cancelRequests("Board position changed");
-        clearCache();
-        onMove.current?.(data.move);
-        return;
-      }
+      }, { signal })
 
-      if (data?.type !== "moves" || !Array.isArray(data.moves)) return;
-      const { square, moves } = data as { square: number; moves: number[] };
-      const request = requests.get(square);
-      if (!request) return;
+      ws.addEventListener("close", () => {
+        window.clearTimeout(connectTimer)
+        socket.current = null
+        finish()
+        clearCache()
+        setOptions(null)
+        dispatch({ type: "disconnected" })
+        if (retries >= 4) {
+          setStatus("offline")
+          setError("Cannot connect. The room may be closed or your seat may already be in use.")
+          return
+        }
+        setStatus("reconnecting")
+        retryTimer = window.setTimeout(connect, 500 * 2 ** retries++)
+      }, { signal })
+    }
 
-      if (!moves.every(move => Number.isInteger(move) && move >= 0 &&
-          move <= 0xffff_ffff && ((move >>> 6) & 63) === square)) {
-        request.reject(new Error("Invalid encoded moves"));
-        return;
-      }
-
-      setCache(square, moves);
-      request.resolve(moves);
-    }, { signal });
-
-    socket.addEventListener("error", () => cancelRequests("Socket error"), { signal });
-    socket.addEventListener("close", () => {
-      setIsConnected(false);
-      cancelRequests("Socket disconnected");
-      clearCache();
-    }, { signal });
-
+    // Defer opening so a StrictMode setup/cleanup never occupies the same seat twice.
+    retryTimer = window.setTimeout(connect, 0)
     return () => {
-      controller.abort();
-      cancelRequests("Socket closed");
-      socket.close();
-      socketRef.current = null;
-    };
-  }, [clearCache, setCache]);
-
-  function waitForMoves(square: number, send: () => void) {
-    const cached = getCache(square);
-    if (cached !== undefined) return Promise.resolve(cached);
-
-    const requests = pending.current;
-    const existing = requests.get(square);
-    if (existing) return existing.promise;
-
-    let resolve!: Pending["resolve"];
-    let reject!: Pending["reject"];
-    const promise = new Promise<number[]>((ok, fail) => {
-      resolve = ok;
-      reject = fail;
-    });
-    const timeout = window.setTimeout(() => reject(new Error("Move request timed out")), 5000);
-    const result = promise.finally(() => {
-      window.clearTimeout(timeout);
-      if (requests.get(square)?.promise === result) requests.delete(square);
-    });
-    requests.set(square, { promise: result, resolve, reject });
-    try {
-      send();
-    } catch (error) {
-      reject(error instanceof Error ? error : new Error("Move request failed"));
+      controller.abort()
+      window.clearTimeout(retryTimer)
+      window.clearTimeout(connectTimer)
+      if (pending.current !== null) window.clearTimeout(pending.current)
+      pending.current = null
+      socket.current?.close()
+      socket.current = null
+      clearCache()
     }
-    return result;
+  }, [attempt, room, dispatch, clearCache, setCache, finish])
+
+  function send(request: GameRequest) {
+    const ws = socket.current
+    if (pending.current !== null || ws?.readyState !== WebSocket.OPEN) return
+    setError("")
+    setOptions(null)
+    if (request.type === "send_moves") {
+      const moves = getCache(request.square)
+      if (moves) {
+        setOptions({ square: request.square, moves })
+        return
+      }
+    }
+    // Never replay a mutation on timeout. Reconnect for an authoritative FEN instead.
+    pending.current = window.setTimeout(() => ws.close(), 6000)
+    setBusy(true)
+    ws.send(JSON.stringify(request))
   }
 
-  async function waitForConfirmation(move: number, send: () => void) {
-    if (confirmation.current) throw new Error("Move already pending");
-    let timeout: number | undefined;
-    try {
-      return await new Promise<number>((resolve, reject) => {
-        confirmation.current = { move, resolve, reject };
-        timeout = window.setTimeout(() => {
-          // A lost confirmation leaves the position unknown. Stop sending moves.
-          socketRef.current?.close();
-          reject(new Error("Move confirmation timed out"));
-        }, 5000);
-        send();
-      });
-    } finally {
-      window.clearTimeout(timeout);
-      confirmation.current = null;
-    }
+  function reconnect() {
+    setStatus("connecting")
+    setError("")
+    setAttempt(value => value + 1)
   }
 
-  return { socket: socketRef, isConnected, subscribeToMoves, waitForMoves, waitForConfirmation };
-};
+  return { send, options, busy, status, started, error, reconnect, clearError: () => setError("") }
+}
 
-const SocketContext = createContext<ReturnType<typeof useChessSocket> | null>(null);
+const SocketContext = createContext<ReturnType<typeof useRoomSocket> | null>(null)
 
-export function SocketProvider({ children }: { children: ReactNode }) {
-  const connection = useChessSocket();
-
-  return (
-    <SocketContext.Provider value={connection}>
-      {children}
-    </SocketContext.Provider>
-  );
+export function SocketProvider({ room, children }: { room: string; children: ReactNode }) {
+  const connection = useRoomSocket(room)
+  return <SocketContext.Provider value={connection}>{children}</SocketContext.Provider>
 }
 
 export function useSocketContext() {
-  const connection = useContext(SocketContext);
-  if (!connection) {
-    throw new Error("useSocketContext must be used within SocketProvider");
-  }
-  return connection;
+  const connection = useContext(SocketContext)
+  if (!connection) throw new Error("SocketProvider is missing")
+  return connection
 }

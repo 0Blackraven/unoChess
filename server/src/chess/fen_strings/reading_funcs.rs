@@ -12,7 +12,7 @@ use crate::{
             side::Sides,
             square::{BB_SQUARES, Square},
         },
-        board::board::Board,
+        board::{board::Board, gamestate::{FULLMOVE_LIMIT, HALFMOVE_LIMIT}},
         util::algebraic_square_to_number,
     },
     error::FenError,
@@ -160,7 +160,7 @@ fn setup_enpassant (board: &mut Board, enpassant_fen: &str) -> Result<(), Error>
 fn setup_half_move_clock(board: &mut Board, part: &str) -> Result<(), Error> {
     if (1..=3).contains(&part.len())
         && let Ok(x) = part.parse::<u8>()
-        && x <= 100
+        && x <= HALFMOVE_LIMIT
     {
         board.game_state.halfmove_clock = x;
         return Ok(());
@@ -173,7 +173,7 @@ fn setup_full_move_number(board: &mut Board, part: &str) -> Result<(), Error> {
     if !part.is_empty()
         && part.len() <= 4
         && let Ok(x) = part.parse::<u16>()
-        && x <= (2048 as u16)
+        && x <= FULLMOVE_LIMIT
     {
         board.game_state.fullmove_number = x;
         return Ok(());

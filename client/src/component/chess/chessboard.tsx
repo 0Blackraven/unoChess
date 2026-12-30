@@ -1,185 +1,126 @@
-import { useLayoutEffect, useRef, useState } from "react";
-import { applyMove, decodeMove, type Move } from "./moveUtils";
-import { ChessPiece } from "./chesspiece";
-import { useSocketContext } from "../../hooooooooooks/SocketContext";
-import { useSocketFunctions } from "../../socketFuctions";
+import { useLayoutEffect, useRef, useState } from "react"
+import type { GameView } from "../../gameTypes"
+import { useSocketContext } from "../../hooooooooooks/SocketContext"
+import { useSocketFunctions } from "../../socketFuctions"
+import PromotionPicker from "../PromotionPicker"
+import { ChessPiece } from "./chesspiece"
+import { decodeMove, type Move } from "./moveUtils"
 
-// Flip the row bits to display a8 first while keeping a1 at index 0.
-const SQUAREIDS = Array.from({ length: 64 }, (_, i) => i ^ 56);
+// Only the display order changes. The server always numbers a1 as zero.
+const whiteSquares = Array.from({ length: 64 }, (_, i) => i ^ 56)
+const blackSquares = [...whiteSquares].reverse()
 
-const STARTINGPOS: (string | null)[] = [
-  "R", "N", "B", "Q", "K", "B", "N", "R",
-  "P", "P", "P", "P", "P", "P", "P", "P",
-  ...Array(32).fill(null),
-  "p", "p", "p", "p", "p", "p", "p", "p",
-  "r", "n", "b", "q", "k", "b", "n", "r",
-];
-
-const Chessboard = () => {
-  return (
-    <div id="main" className='h-full w-full relative'>
-      <ChessBoardBg />
-      <ChessBoardOverlay />
-    </div>
-  )
+type BoardProps = {
+  view: GameView
+  board: (string | null)[]
+  lastMove: Move | null
 }
 
-const ChessBoardBg = () => {
-  return (
-    <div className="grid grid-cols-8 grid-rows-8">
-      {SQUAREIDS.map((id) => {
-        const bgColor = (id + Math.floor(id / 8)) % 2 === 0 ? "bg-(--darkCell)" : "bg-(--lightCell)";
-
-        return (
-          <div
-            className={`h-(--boardCellSize) w-(--boardCellSize) ${bgColor}`}
-            key={id}
-          />
-        );
-      })}
-    </div>
-  );
-};
-
-const useFlipAnimation = (board: (string | null)[]) => {
-  const cells = useRef<(HTMLDivElement | null)[]>([]);
-  const slide = useRef<{ first: DOMRect; to: number } | null>(null);
-
-  const prepareSlide = (from: number, to: number) => {
-    const source = cells.current[from]?.firstElementChild;
-    if (source) {
-      slide.current = { first: source.getBoundingClientRect(), to };
-    }
-  };
+function useFlipAnimation(move: Move | null) {
+  const cells = useRef<(HTMLButtonElement | null)[]>([])
+  const previous = useRef(move)
 
   useLayoutEffect(() => {
-    if (!slide.current) return;
-    const { first, to } = slide.current;
-    slide.current = null;
-    const cell = cells.current[to];
-    const piece = cell?.firstElementChild;
-    if (!cell || !piece) return;
+    const changed = move !== previous.current
+    previous.current = move
+    if (!move || !changed || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return
+    const first = cells.current[move.from]?.getBoundingClientRect()
+    const target = cells.current[move.to]
+    if (!first || !target) return
+    const last = target.getBoundingClientRect()
+    const x = first.left - last.left
+    const y = first.top - last.top
+    target.firstElementChild?.animate(
+      [{ transform: `translate(${x}px, ${y}px)` }, { transform: "translate(0, 0)" }],
+      { duration: Math.min(250, Math.max(100, Math.hypot(x, y) * 0.8)), easing: "ease-out" },
+    )
+  }, [move])
 
-    const last = cell.getBoundingClientRect();
-    const offsetX = first.left - last.left;
-    const offsetY = first.top - last.top;
-    const duration = Math.min(
-      250,
-      Math.max(100, Math.hypot(offsetX, offsetY) * 0.8)
-    );
-    
-    piece.animate(
-      [
-        { transform: `translate(${offsetX}px, ${offsetY}px)` },
-        { transform: "translate(0, 0)" },
-      ],
-      { duration: duration, easing: "ease-out" },
-    );
-  }, [board]);
+  return cells
+}
 
-  return { cells, prepareSlide };
-};
+type Selection = { view: GameView; from: number; promotions?: Move[] }
 
-const ChessBoardOverlay = () => {
-  const { isConnected, subscribeToMoves, waitForMoves, waitForConfirmation } = useSocketContext();
-  const { requestMoves, moveMade } = useSocketFunctions();
-  const selection = useRef<Promise<Move[]> | null>(null);
-  const submitting = useRef(false);
-  const [selectedPiece, setSelectedPiece] = useState<number | null>(null);
-  const [available, setAvailable] = useState<Move[]>([]);
-  const [whiteTurn, setWhiteTurn] = useState(true);
-  const [board, setBoard] = useState(STARTINGPOS);
-  const { cells, prepareSlide } = useFlipAnimation(board);
+export default function Chessboard({ view, board, lastMove }: BoardProps) {
+  const cells = useFlipAnimation(lastMove)
+  const { busy, options } = useSocketContext()
+  const { requestMoves, moveMade } = useSocketFunctions()
+  const [selection, setSelection] = useState<Selection | null>(null)
+  const white = view.role === "white"
+  const active = view.ready && view.phase === "chess_turn" && view.active_side === view.role
+  const number = view.current_card.kind === "number" ? view.current_card.value[1] : null
+  // Any new server state invalidates the previous selection, including an explicit resync.
+  const selected = selection?.view === view ? selection : null
+  const moves = options && options.square === selected?.from ? options.moves.map(decodeMove) : []
 
-  function clearSelection() {
-    selection.current = null;
-    setSelectedPiece(null);
-    setAvailable([]);
+  function eligible(id: number) {
+    return number === null || id % 8 === number - 1 || Math.floor(id / 8) === number - 1
   }
 
-  // Apply local and remote moves through the same broadcast path.
-  useLayoutEffect(() => {
-    return subscribeToMoves((encoded) => {
-      const move = decodeMove(encoded);
-      prepareSlide(move.from, move.to);
-      setBoard(previous => applyMove(previous, move));
-      setWhiteTurn(previous => !previous);
-      clearSelection();
-    });
-  }, [subscribeToMoves, prepareSlide]);
+  function submit(move: Move) {
+    setSelection(null)
+    moveMade(move.encoded)
+  }
 
-  async function handleClick(id: number) {
-    if (!isConnected || submitting.current) return;
-    if (selectedPiece === id) {
-      clearSelection();
-      return;
+  function select(id: number) {
+    if (!active || busy) return
+    if (selected?.from === id) {
+      setSelection(null)
+      return
     }
-
-    const piece = board[id];
-    if (piece && (piece === piece.toUpperCase()) === whiteTurn) {
-      setSelectedPiece(id);
-      setAvailable([]);
-      const request = waitForMoves(id, () => requestMoves(id))
-        .then(moves => moves.map(decodeMove));
-      selection.current = request;
-      try {
-        const moves = await request;
-        if (selection.current === request) setAvailable(moves);
-      } catch (error) {
-        if (selection.current === request) {
-          console.error(error);
-          clearSelection();
-        }
-      }
-      return;
+    const piece = board[id]
+    if (piece && (piece === piece.toUpperCase()) === white) {
+      if (!eligible(id)) return
+      setSelection({ view, from: id })
+      requestMoves(id)
+      return
     }
-
-    const request = selection.current;
-    if (!request) return;
-    const moves = await request.catch(() => null);
-    if (!moves || selection.current !== request) return;
-    const move = moves.find(m => m.to === id && (!m.promotion || m.promotion === "Q"));
-    if (!move) return;
-
-    submitting.current = true;
-    selection.current = null;
-    try {
-      await waitForConfirmation(move.encoded, () => moveMade(move.encoded));
-    } catch (error) {
-      console.error(error);
-    } finally {
-      submitting.current = false;
-      clearSelection();
-    }
+    if (!selected) return
+    const choices = moves.filter(move => move.to === id)
+    if (!choices.length) return
+    if (choices[0].promotion) setSelection({ ...selected, promotions: choices })
+    else submit(choices[0])
   }
 
   function highlight(id: number) {
-    if (!isConnected) return "";
-    if (selectedPiece === id) return "bg-yellow-400/50";
-    const move = available.find(m => m.to === id && !m.promotion);
-    if (!move) return "";
-    return move.captured || move.enPassant ? "bg-red-500/40" : "bg-green-500/40";
+    if (!active) return ""
+    if (selected?.from === id) return "bg-yellow-400/50"
+    const move = moves.find(move => move.to === id)
+    if (move) return move.captured || move.enPassant ? "bg-red-500/40" : "bg-green-500/40"
+    return number && eligible(id) ? "bg-yellow-300/25" : ""
   }
 
   return (
-    <div className="absolute top-0 left-0 z-10 grid grid-cols-8 grid-rows-8">
-      {SQUAREIDS.map((id) => {
-        const piece = board[id];
+    <div id="main" className="relative grid size-full grid-cols-8 grid-rows-8">
+      {(white ? whiteSquares : blackSquares).map(id => {
+        const dark = (id + Math.floor(id / 8)) % 2 === 0
+        const piece = board[id]
+        const square = "abcdefgh"[id % 8] + (1 + Math.floor(id / 8))
         return (
-          <div
-            className={`h-(--boardCellSize) w-(--boardCellSize) ${highlight(id)}`}
-            id={String(id)}
-            ref={(cell) => { cells.current[id] = cell; }}
-            key={id}
-            onClick={()=> handleClick(id)}
-          >
-            {piece?<ChessPiece piece={piece}/>:null}
+          <div key={id} className={dark ? "bg-(--darkCell)" : "bg-(--lightCell)"}>
+            <button
+              type="button"
+              id={String(id)}
+              ref={cell => { cells.current[id] = cell }}
+              aria-label={piece ? `${square} ${piece}` : square}
+              aria-pressed={selected?.from === id}
+              disabled={!active || busy}
+              onClick={() => select(id)}
+              className={`block size-full enabled:cursor-pointer focus-visible:outline-2 focus-visible:-outline-offset-2 ${highlight(id)}`}
+            >
+              {piece && <ChessPiece piece={piece} />}
+            </button>
           </div>
-        );
+        )
       })}
+      {selected?.promotions && (
+        <PromotionPicker
+          moves={selected.promotions}
+          side={view.role}
+          onSelect={submit}
+          onCancel={() => setSelection({ view, from: selected.from })}
+        />
+      )}
     </div>
-  );
+  )
 }
-
-
-export default Chessboard
