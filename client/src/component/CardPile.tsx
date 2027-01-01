@@ -19,7 +19,7 @@ export default function CardPile({ label, detail, face }: CardPileProps) {
         [@media(max-width:640px)_and_(orientation:portrait),(max-width:460px)]:text-xs
         ${face ? "[grid-area:discard]" : "[grid-area:deck]"}`}
     >
-      <div className="relative isolate w-[calc(var(--card-width)*1.08)]
+      <div data-deck={face ? undefined : ""} data-discard={face ? "" : undefined} className="relative isolate w-[calc(var(--card-width)*1.08)]
         [@media(max-width:640px)_and_(orientation:portrait),(max-width:460px)]:w-[calc(var(--card-width)*.75)]">
         {layers.map(layer => (
           <span

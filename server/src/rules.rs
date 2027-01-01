@@ -34,7 +34,8 @@
 // - Number card restrictions apply to the starting square of a piece, not its destination.
 // - Playing a Wild card allows the player to move any of their own pieces regardless of its position.
 // - Playing a Wild card requires the player to select a new active colour.
-// - Playing a Reverse card undoes the opponent's most recent eligible chess move.
+// - Reverse restores the position before the opponent's last chess move or successful Reverse, undoing any later moves.
+// - With no opponent action to undo, Reverse counts as a card-only turn.
 // - Reverse restores captured pieces, promotions, castling rights, en passant and other affected chess state.
 // - Reverse does not undo the opponent's UNO card play or replacement draw.
 // - Reverse consumes the entire turn, and no additional chess move is permitted.
@@ -60,7 +61,7 @@
 // - If a king is captured, the opponent can play a valid Reverse card to restore their king and continue the game.
 // - If the opponent cannot play a valid Reverse card, the player who captured the king wins.
 // - Six consecutive turns without chess movement result in a draw.
-// - A normal chess move resets the consecutive card-only turn counter.
+// - A chess move or successful Reverse resets the consecutive card-only turn counter.
 // - A halfmove clock of 100 or a fullmove number of 2048 ends the game in a draw unless a king was captured.
 // - Card-only turns leave both chess counters unchanged.
 // - Stalemate, threefold repetition and insufficient material do not end the game.
@@ -68,4 +69,3 @@
 // - There is no UNO calling mechanic or associated penalty.
 // - Draw Two stacking is not supported.
 // - No gameplay actions are permitted after the game ends.
-// - The exact handling of consecutive Reverses, en passant expiry during card-only turns, forced discard state updates and Reverse's effect on the draw counter is yet to be finalized.

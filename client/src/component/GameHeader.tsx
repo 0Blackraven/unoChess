@@ -62,8 +62,9 @@ export default function GameHeader({ room }: { room: string }) {
         <h2 className="text-2xl font-bold [font-family:Georgia,serif]" id="rules-title">How to play</h2>
         <p>Match the top card by colour, number or symbol, or play a Wild. If nothing matches, discard any card.</p>
         <p>A number lets you move a piece starting on its rank or file. A 4 unlocks rank 4 and file D. A Wild lets you choose a colour and move any piece.</p>
-        <p>Draw Two exchanges two cards from your own hand. Select the first card, then the second to confirm. Reverse currently uses your turn without undoing a move.</p>
-        <p>Capture the king to win. A draw occurs after six card-only turns, at a halfmove clock of 100 or at fullmove number 2048.</p>
+        <p>Draw Two exchanges two cards from your own hand. Select the first card, then the second to confirm.</p>
+        <p>Reverse restores the board to before your opponent’s last chess move or Reverse, including undoing any later moves. Cards stay played. With nothing to undo, your turn ends.</p>
+        <p>Capturing the king wins unless your opponent plays a matching Reverse. A draw occurs after six card-only turns, at a halfmove clock of 100 or at fullmove number 2048.</p>
         <p className="text-sm break-all select-all">Room ID · {room}</p>
         <button disabled={busy || status !== "connected"} onClick={() => { getState(); rules.current?.close() }}
           className="mb-4 cursor-pointer text-sm underline disabled:opacity-50">Resync board</button>

@@ -110,6 +110,7 @@ impl GameView {
         let active = game.get_active_player();
         let phase = match game.get_phase() {
             GamePhase::UnoTurn => "uno_turn",
+            GamePhase::KingRecovery => "king_recovery",
             GamePhase::ChessTurn => "chess_turn",
             GamePhase::WildTurn => "wild_turn",
             GamePhase::DrawTwoTurn => "draw_two_turn",
@@ -144,8 +145,13 @@ impl GameView {
             consecutive_card_plays: game.consecutive_card_plays,
             hand: game.uno.get_hand(player).to_vec(),
             playable_cards: mine.then(|| game.get_playable_cards()),
-            message: (mine && matches!(game.get_phase(), GamePhase::ForcedDiscard))
-                .then_some("NO CARD MATCHES FOUND YOUR CARD WILL BE DISCARDED"),
+            message: match game.get_phase() {
+                GamePhase::ForcedDiscard if mine => {
+                    Some("NO CARD MATCHES FOUND YOUR CARD WILL BE DISCARDED")
+                }
+                GamePhase::KingRecovery if mine => Some("Play Reverse to restore your king"),
+                _ => None,
+            },
         }
     }
 }

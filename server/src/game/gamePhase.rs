@@ -2,6 +2,7 @@ use crate::chess::base::side::Sides;
 
 pub enum GamePhase {
     UnoTurn,
+    KingRecovery,
     ChessTurn,
     WildTurn,
     GameOver(GameResult),

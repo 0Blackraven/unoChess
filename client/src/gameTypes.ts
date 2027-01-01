@@ -1,7 +1,9 @@
 import type { CardFace, Colour } from "./component/Card"
 
 export type Side = "white" | "black"
-export type Phase = "uno_turn" | "chess_turn" | "wild_turn" | "draw_two_turn"
+export type Discards = { cards: CardFace[]; indices: number[]; reversePlayed: boolean }
+export type Phase = "king_recovery"
+  | "uno_turn" | "chess_turn" | "wild_turn" | "draw_two_turn"
   | "forced_discard" | "skip_chess_turn" | "turn_complete" | "game_over"
 
 export type GameView = {

@@ -4,7 +4,10 @@ use super::{
     gameManager::GameManager,
     gamePhase::{DrawReason, GamePhase, GameResult},
 };
-use crate::chess::board::gamestate::{FULLMOVE_LIMIT, HALFMOVE_LIMIT};
+use crate::chess::{
+    base::piece::Pieces,
+    board::gamestate::{FULLMOVE_LIMIT, HALFMOVE_LIMIT},
+};
 
 const CARD_ONLY_DRAW_LIMIT: u8 = 6;
 
@@ -16,6 +19,19 @@ pub enum TurnAction {
 
 impl GameManager {
     pub fn begin_turn(&mut self) {
+        // A counter-Reverse can also bring back a position with a captured king.
+        if self
+            .board
+            .get_indivisual_piece_square(self.board.myself(), Pieces::King)
+            .is_empty()
+        {
+            self.phase = GamePhase::KingRecovery;
+            if self.last_opponent_action().is_none() || self.get_playable_cards().is_empty() {
+                self.phase = GamePhase::GameOver(GameResult::Winner(self.board.opponent()));
+            }
+            return;
+        }
+
         // Also check the clocks when loading a position already at the limit.
         if let Some(reason) = self.draw_reason() {
             self.phase = GamePhase::GameOver(GameResult::Draw(reason));
@@ -46,31 +62,28 @@ impl GameManager {
     }
 
     pub fn end_turn(&mut self, action: TurnAction) -> Result<()> {
-        self.phase = GamePhase::TurnComplete;
         let player = self.get_active_player();
+        let restored = matches!(action, TurnAction::Reverse) && self.reverse_last_action()?;
+        self.phase = GamePhase::TurnComplete;
         self.uno.draw_cards(player, 1)?;
 
-        // Board::make clears the old target and may set a new one. On a card-only
-        // turn, expire the old target only when its originating player acts again.
-        if !matches!(action, TurnAction::ChessMove)
-            && self.board.game_state.is_en_passant_some()
-            && self.board.en_passant_target().is_none()
-        {
-            self.board.clear_en_passant_square();
-        }
-
-        self.consecutive_card_plays = match action {
-            TurnAction::ChessMove | TurnAction::Reverse => 0,
-            TurnAction::CardOnly => self.consecutive_card_plays + 1,
-        };
-
-        if self.board.is_king_dead() {
-            // King recovery is deferred until Reverse is implemented.
-            self.phase = GamePhase::GameOver(GameResult::Winner(self.board.myself()));
+        if restored || matches!(action, TurnAction::ChessMove) {
+            self.consecutive_card_plays = 0;
         } else {
-            self.board.change_side();
-            self.begin_turn();
+            self.consecutive_card_plays += 1;
+            // On a card-only turn, expire the target when its originating player acts again.
+            if self.board.game_state.is_en_passant_some()
+                && self.board.en_passant_target().is_none()
+            {
+                self.board.clear_en_passant_square();
+            }
         }
+
+        // The restored FEN already names the opponent as the active side.
+        if !restored {
+            self.board.change_side();
+        }
+        self.begin_turn();
         Ok(())
     }
 }

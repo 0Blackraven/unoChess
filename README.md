@@ -161,6 +161,7 @@ unoChess/
 │   │   │   ├── card_effects.rs     # Card effects on gameplay
 │   │   │   ├── gameManager.rs      # Coordinates both engines
 │   │   │   ├── gamePhase.rs        # Game phase definitions
+│   │   │   ├── history.rs          # Pre-move FEN snapshots and Reverse handling
 │   │   │   └── turn.rs             # Turn progression and transitions
 │   │   ├── room/                   # Multiplayer room management
 │   │   │   ├── handlers.rs         # Room API request handlers
@@ -185,4 +186,4 @@ Rust `mod.rs` files declare and organize their respective modules. Generated bui
 
 ## Current Status
 
-The combined game logic and multiplayer interface are implemented. The Reverse card's intended effect is still under development; it currently consumes the turn without undoing a move. End-to-end testing and deployment remain to be completed.
+The combined game logic and multiplayer interface are implemented. Reverse restores the position before the opponent’s last chess move or Reverse, undoing later chess moves while preserving card plays and draws. A matching Reverse can save a captured king. End-to-end testing and deployment remain to be completed.

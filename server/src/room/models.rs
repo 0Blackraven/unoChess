@@ -13,7 +13,7 @@ pub enum RoomType {
 
 pub struct Room {
     pub id: String,
-    pub game_id: String,
+    // pub game_id: String,
     pub room_type: RoomType,
     pub player1: String,
     pub player2: Option<String>,
@@ -24,7 +24,7 @@ pub struct Room {
 impl Room {
     pub fn new(room_type: RoomType, player1: String) -> Self {
         let id = Uuid::new_v4().to_string();
-        let game_id = Uuid::new_v4().to_string();
+        // let game_id = Uuid::new_v4().to_string();
 
         let player2 = match room_type {
             RoomType::Ai => Some("AI".to_string()),
@@ -33,7 +33,7 @@ impl Room {
 
         Room {
             id,
-            game_id,
+            // game_id,
             room_type,
             player1,
             player2,

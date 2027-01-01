@@ -20,7 +20,11 @@ use super::{
     messages::{GameView, Response},
 };
 use crate::error::{RoomError, SocketError};
-use crate::{game::gameManager::GameManager, room::manager::SharedRoomManager, uno::hand::Player};
+use crate::{
+    game::gameManager::GameManager,
+    room::manager::SharedRoomManager,
+    uno::{card::Card, hand::Player},
+};
 
 enum Command {
     Join(Uuid, Player, mpsc::Sender<String>),
@@ -115,9 +119,15 @@ impl RoomGame {
                                 }
                             }
                             Delivery::Broadcast(event) => {
+                                let snapshot = matches!(
+                                    &event,
+                                    Response::CardPlayed {
+                                        card: Card::Reverse(_)
+                                    }
+                                );
                                 // Drop slow clients instead of silently skipping a move.
                                 clients.retain(|_, c| {
-                                    c.send(&event) && c.send_state(&game, true, false)
+                                    c.send(&event) && c.send_state(&game, true, snapshot)
                                 });
                                 if clients.len() < 2 {
                                     notify_presence(&mut clients, &game, None);

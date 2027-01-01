@@ -90,6 +90,7 @@ impl std::error::Error for ChessError {}
 #[derive(Debug, PartialEq, Eq)]
 pub enum GameError {
     ExpectedCard,
+    ReverseRequired,
     ExpectedColour,
     CannotSkip,
     ExpectedExchange,
@@ -105,6 +106,7 @@ impl fmt::Display for GameError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::ExpectedCard => f.write_str("Expected a card play"),
+            Self::ReverseRequired => f.write_str("Play a matching Reverse to restore your king"),
             Self::ExpectedColour => f.write_str("Expected a Wild colour choice"),
             Self::CannotSkip => f.write_str("Cannot skip this action"),
             Self::ExpectedExchange => f.write_str("Expected a Draw Two exchange"),

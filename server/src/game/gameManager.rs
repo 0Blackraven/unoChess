@@ -1,6 +1,6 @@
 use anyhow::{Result, ensure};
 
-use super::{gamePhase::GamePhase, turn::TurnAction};
+use super::{gamePhase::GamePhase, history::HistoryEntry, turn::TurnAction};
 use crate::error::{ChessError, GameError, UnoError};
 use crate::{
     chess::{
@@ -14,6 +14,7 @@ use crate::{
 
 pub struct GameManager {
     pub board: Board,
+    pub history: Vec<HistoryEntry>,
     pub uno: UnoManager,
     pub move_generator: MoveGenerator,
     pub phase: GamePhase,
@@ -33,6 +34,7 @@ impl GameManager {
             .unwrap_or_else(|| panic!("{}", UnoError::MissingNumberCard));
         let mut game = Self {
             board,
+            history: Vec::new(),
             uno,
             move_generator: MoveGenerator::new(),
             phase: GamePhase::UnoTurn,
@@ -55,10 +57,18 @@ impl GameManager {
     }
 
     pub fn get_playable_cards(&self) -> Vec<usize> {
-        if matches!(self.phase, GamePhase::UnoTurn) {
-            self.uno.get_possible_moves(self.get_active_player())
-        } else {
-            Vec::new()
+        let player = self.get_active_player();
+        match self.phase {
+            GamePhase::UnoTurn => self.uno.get_possible_moves(player),
+            GamePhase::KingRecovery => {
+                let hand = self.uno.get_hand(player);
+                self.uno
+                    .get_possible_moves(player)
+                    .into_iter()
+                    .filter(|&index| matches!(hand[index], Card::Reverse(_)))
+                    .collect()
+            }
+            _ => Vec::new(),
         }
     }
 
@@ -81,6 +91,7 @@ impl GameManager {
             .into_iter()
             .find(|m| m.encoded() == encoded)
             .ok_or(ChessError::InvalidMove)?;
+        self.history.push(HistoryEntry::new(&self.board));
         self.board.make(mov, &self.move_generator);
         self.end_turn(TurnAction::ChessMove)
     }

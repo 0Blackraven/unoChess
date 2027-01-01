@@ -1,6 +1,6 @@
-import { createContext, useContext, useReducer, type Dispatch, type ReactNode } from "react"
+import { createContext, useContext, useEffect, useReducer, useRef, type Dispatch, type ReactNode } from "react"
 import { applyMove, decodeMove, type Move } from "../component/chess/moveUtils"
-import type { GameView } from "../gameTypes"
+import type { Discards, GameView } from "../gameTypes"
 
 type Position = {
   board: (string | null)[]
@@ -10,10 +10,11 @@ type Position = {
 type Game = {
   view: GameView | null
   position: Position | null
+  discards?: Discards
 }
 
 type Event =
-  | { type: "state"; view: GameView; board?: (string | null)[] }
+  | { type: "state"; view: GameView; board?: (string | null)[]; discards?: Discards }
   | { type: "move"; move: number }
   | { type: "disconnected" }
 
@@ -24,6 +25,7 @@ function update(game: Game, event: Event): Game {
   if (event.type === "state") {
     return {
       view: event.view,
+      discards: event.discards,
       position: event.board ? { board: event.board, lastMove: null } : game.position,
     }
   }
@@ -38,6 +40,24 @@ const GameContext = createContext<(Game & { dispatch: Dispatch<Event> }) | null>
 
 export function GameProvider({ children }: { children: ReactNode }) {
   const [game, dispatch] = useReducer(update, initial)
+  const previous = useRef(game)
+
+  useEffect(() => {
+    const before = previous.current
+    previous.current = game
+    if (!game.discards?.reversePlayed || before.view === game.view) return
+
+    const board = game.position?.board
+    console.log("[Reverse] Client board after update", {
+      fen: game.view?.fen ?? "Missing FEN",
+      changedSquares: board?.flatMap((piece, square) => {
+        const from = before.position?.board[square]
+        return from === piece ? [] : [{ square, from, to: piece }]
+      }),
+      board,
+    })
+  }, [game])
+
   return <GameContext.Provider value={{ ...game, dispatch }}>{children}</GameContext.Provider>
 }
 

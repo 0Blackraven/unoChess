@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react"
 import { parseFen } from "../component/chess/helperFunctions"
-import type { GameRequest } from "../gameTypes"
+import type { Discards, GameRequest } from "../gameTypes"
 import { socketUrl } from "../rooms"
 import { useGame } from "./GameContext"
 import { useCachedMoves } from "./MoveCacheContext"
@@ -12,6 +12,7 @@ function useRoomSocket(room: string) {
   const { getCache, setCache, clearCache } = useCachedMoves()
   const socket = useRef<WebSocket | null>(null)
   const pending = useRef<number | null>(null)
+  const selectedCards = useRef<number[]>([])
   const [busy, setBusy] = useState(false)
   const [status, setStatus] = useState<Status>("connecting")
   const [started, setStarted] = useState(false)
@@ -20,6 +21,7 @@ function useRoomSocket(room: string) {
   const [options, setOptions] = useState<{ square: number; moves: number[] } | null>(null)
 
   const finish = useCallback(() => {
+    selectedCards.current = []
     if (pending.current !== null) window.clearTimeout(pending.current)
     pending.current = null
     setBusy(false)
@@ -34,6 +36,7 @@ function useRoomSocket(room: string) {
 
     function connect() {
       const ws = new WebSocket(socketUrl(room))
+      let discards: Discards | undefined
       socket.current = ws
       connectTimer = window.setTimeout(() => ws.close(), 8000)
 
@@ -53,7 +56,15 @@ function useRoomSocket(room: string) {
             finish()
             clearCache()
             setOptions(null)
-            dispatch({ type: "state", view: data, board })
+            dispatch({ type: "state", view: data, board, discards })
+            discards = undefined
+          } else if (data.type === "card_played" || data.type === "forced_discard" || data.type === "discarded_two") {
+            // Pair the public play with the hand counts in the following state.
+            discards = {
+              cards: data.type === "discarded_two" ? data.cards : [data.card],
+              indices: selectedCards.current,
+              reversePlayed: data.type === "card_played" && data.card.kind === "reverse",
+            }
           } else if (data.type === "move") {
             clearCache()
             setOptions(null)
@@ -120,6 +131,8 @@ function useRoomSocket(room: string) {
     }
     // Never replay a mutation on timeout. Reconnect for an authoritative FEN instead.
     pending.current = window.setTimeout(() => ws.close(), 6000)
+    if (request.type === "play_card" || request.type === "forced_discard") selectedCards.current = [request.index]
+    if (request.type === "discard_two") selectedCards.current = [request.first, request.second]
     setBusy(true)
     ws.send(JSON.stringify(request))
   }

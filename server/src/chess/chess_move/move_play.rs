@@ -1,9 +1,16 @@
-use crate::error::ChessError;
 use crate::chess::{
     base::{
-        bitboards::Bitboard, castling_permissions::{CastleType, Permissions}, piece::Pieces::{self, King}, side::Sides, square::{BB_SQUARES, Square},
-    }, board::board::Board, chess_move::def::ChessMove, move_generation::structs::MoveGenerator,
+        bitboards::Bitboard,
+        castling_permissions::{CastleType, Permissions},
+        piece::Pieces::{self, King},
+        side::Sides,
+        square::{BB_SQUARES, Square},
+    },
+    board::board::Board,
+    chess_move::def::ChessMove,
+    move_generation::structs::MoveGenerator,
 };
+use crate::error::ChessError;
 
 type PermissionsPerSquare = [u64; 64];
 
@@ -34,17 +41,17 @@ impl Board {
         let mut current_game_state = self.game_state;
         current_game_state.next_move = mov;
         self.history.push(current_game_state);
-        let current_side = self.myself();
-        let opponent = self.opponent();
+        let current_side: Sides = self.myself();
+        let opponent: Sides = self.opponent();
 
         let piece: Pieces = mov.get_piece();
-        let from = mov.get_from();
-        let to = mov.get_to();
+        let from: Square = mov.get_from();
+        let to: Square = mov.get_to();
         let captured_piece: Pieces = mov.get_captured_piece();
         let promoted_to: Pieces = mov.get_promotion();
-        let castling = mov.get_castling();
-        let is_double_step = mov.if_double_stepped();
-        let is_en_passant = mov.is_en_passant();
+        let castling: bool = mov.get_castling();
+        let is_double_step: bool = mov.if_double_stepped();
+        let is_en_passant: bool = mov.is_en_passant();
 
         let has_castle_perm = self.game_state.castling_rights > Bitboard::empty();
 
@@ -168,10 +175,11 @@ impl Board {
         }
     }
 
-    pub  fn is_king_dead(&self)-> bool{
-        return self.get_indivisual_piece_square(self.opponent(), King).is_empty();
+    pub fn is_king_dead(&self) -> bool {
+        return self
+            .get_indivisual_piece_square(self.opponent(), King)
+            .is_empty();
     }
-
 }
 
 fn remove_piece(board: &mut Board, side: Sides, piece: Pieces, square: Square) {
@@ -190,4 +198,3 @@ fn reverse_move(board: &mut Board, side: Sides, piece: Pieces, remove: Square, p
     remove_piece(board, side, piece, remove);
     put_piece(board, side, piece, put);
 }
-

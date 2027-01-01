@@ -13,10 +13,16 @@ use crate::{
 impl GameManager {
     pub fn play_card(&mut self, index: usize) -> Result<Card> {
         ensure!(
-            matches!(self.phase, GamePhase::UnoTurn),
+            matches!(self.phase, GamePhase::UnoTurn | GamePhase::KingRecovery),
             GameError::ExpectedCard
         );
         let player = self.get_active_player();
+        if matches!(self.phase, GamePhase::KingRecovery) {
+            ensure!(
+                matches!(self.uno.get_hand(player).get(index), Some(Card::Reverse(_))),
+                GameError::ReverseRequired
+            );
+        }
         let card = self.uno.play_card(player, index)?;
         self.current_card = card;
         self.apply_card_effect()?;
@@ -28,10 +34,7 @@ impl GameManager {
             Card::Number(_, _) => self.begin_chess_action(),
             Card::Wild => self.phase = GamePhase::WildTurn,
             Card::DrawTwo(_) => self.phase = GamePhase::DrawTwoTurn,
-            Card::Reverse(_) => {
-                // TODO: Resolve Reverse history rules before implementing undo.
-                return self.end_turn(TurnAction::Reverse);
-            }
+            Card::Reverse(_) => return self.end_turn(TurnAction::Reverse),
         }
         Ok(())
     }

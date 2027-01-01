@@ -1,3 +1,6 @@
+import { useCallback, useState } from "react"
+import CardShuffle from "./CardShuffle"
+import CardMotion from "./CardMotion"
 import Chessboard from "./chess/chessboard"
 import ColourPicker from "./ColourPicker"
 import Deck from "./Deck"
@@ -19,6 +22,7 @@ function turnPrompt(view: GameView) {
   if (view.role !== view.active_side) return "Opponent’s turn"
   switch (view.phase) {
     case "uno_turn": return "Play a card"
+    case "king_recovery": return view.message || "Play Reverse to restore your king"
     case "wild_turn": return "Choose a colour"
     case "draw_two_turn": return "Choose two cards to exchange"
     case "forced_discard": return "Choose a card to discard"
@@ -32,11 +36,18 @@ function turnPrompt(view: GameView) {
 }
 
 export default function GameTable({ room }: { room: string }) {
-  const { view, position } = useGame()
+  const { view, position, discards } = useGame()
   const { busy } = useSocketContext()
   const { confirmSkip } = useSocketFunctions()
+  const dealKey = `dealt:${room}`
+  const [dealt, setDealt] = useState(() => sessionStorage.getItem(dealKey) !== null)
+  const finishDeal = useCallback(() => {
+    sessionStorage.setItem(dealKey, "1")
+    setDealt(true)
+  }, [dealKey])
   const opponent = view?.role === "white" ? "black" : "white"
   const mine = view && view.role === view.active_side && !view.result
+  const dealing = !dealt && !view?.result
 
   return (
     <main
@@ -49,9 +60,12 @@ export default function GameTable({ room }: { room: string }) {
     >
       <GameHeader room={room} />
       <GameNotification />
-      {!view || !position || (!view.ready && !view.result) ? <WaitingRoom room={room} /> : (
+      {!view || !position || (!view.ready && !view.result) ? (
+        <WaitingRoom room={room} />
+      ) : (
         <div
-          className="m-auto grid w-[min(100%,var(--board)*1.95)] grid-cols-[1fr_var(--board)_1fr] items-center pb-[calc(var(--card-width)*.31)]
+          inert={dealing}
+          className="relative m-auto grid w-[min(100%,var(--board)*1.95)] grid-cols-[1fr_var(--board)_1fr] items-center pb-[calc(var(--card-width)*.31)]
             [grid-template-areas:'.__opponent__.'_'discard_board_deck'_'.__local__.'_'hand_hand_hand']
             [@media(max-width:640px)_and_(orientation:portrait),(max-width:460px)]:w-(--board)
             [@media(max-width:640px)_and_(orientation:portrait),(max-width:460px)]:grid-cols-[22%_56%_22%]
@@ -62,7 +76,7 @@ export default function GameTable({ room }: { room: string }) {
             <OpponentCards count={opponent === "white" ? view.white_count : view.black_count} />
           </PlayerBar>
           <DiscardPile card={view.current_card} colour={view.active_colour} />
-          <div className="relative aspect-square w-(--board) overflow-hidden rounded-[5px] [grid-area:board]
+          <div data-board className="relative aspect-square w-(--board) overflow-hidden rounded-[5px] [grid-area:board]
             shadow-[0_0_0_2px_#2f1c10,0_0_0_4px_#ffe0a24a,0_6px_9px_#18080066,0_15px_45px_#10050055]">
             <Chessboard view={view} board={position.board} lastMove={position.lastMove} />
             {mine && view.phase === "forced_discard" && (
@@ -85,7 +99,10 @@ export default function GameTable({ room }: { room: string }) {
               {turnPrompt(view)}
             </span>
           </PlayerBar>
-          <OwnCards key={view.phase} cards={view.hand} phase={mine ? view.phase : null} />
+          <OwnCards key={view.phase} cards={view.hand} phase={mine ? view.phase : null} playable={view.playable_cards} />
+          {dealing ? <CardShuffle role={view.role} onFinish={finishDeal} /> : (
+            <CardMotion view={view} discards={discards} />
+          )}
         </div>
       )}
     </main>
