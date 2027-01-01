@@ -1,6 +1,6 @@
-import { useState } from "react"
+import { useEffect, useState } from "react"
 import { Link, useNavigate } from "react-router-dom"
-import { enterRoom, type RoomAction } from "../rooms"
+import { enterRoom, warmUpServer, type RoomAction } from "../rooms"
 
 export default function Home() {
   const navigate = useNavigate()
@@ -8,6 +8,12 @@ export default function Home() {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState("")
   const previous = sessionStorage.getItem("room_id")
+
+  useEffect(() => {
+    // Avoid a duplicate request during Strict Mode's development remount.
+    const timer = window.setTimeout(warmUpServer, 0)
+    return () => window.clearTimeout(timer)
+  }, [])
 
   async function open(action: RoomAction) {
     if (busy) return
@@ -40,6 +46,9 @@ export default function Home() {
             </div>
           </form>
         </fieldset>
+        <p className="mt-4 text-center text-xs leading-relaxed text-[#f6dcc0]">
+          The server runs on Render and may take a moment to start after a period of inactivity.
+        </p>
         {error && <p role="alert" className="mt-4 text-sm text-red-200">{error}</p>}
         {previous && <Link className="mt-5 block text-center text-sm underline" to={`/game?room=${encodeURIComponent(previous)}`}>Return to room</Link>}
       </section>

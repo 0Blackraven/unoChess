@@ -1,5 +1,14 @@
 export type RoomAction = "create" | "join" | "random"
 
+const backend = new URL(import.meta.env.VITE_BACKEND_URL || window.location.origin)
+const secure = backend.protocol === "https:" || backend.protocol === "wss:"
+backend.protocol = secure ? "https:" : "http:"
+
+export function warmUpServer() {
+  // Room requests report their own errors if the server is still unavailable.
+  void fetch(new URL("/", backend), { cache: "no-store" }).catch(() => {})
+}
+
 function playerId() {
   let id = sessionStorage.getItem("player_id")
   if (!id) {
@@ -17,7 +26,7 @@ export async function enterRoom(action: RoomAction, roomId: string) {
   // A duplicated tab inherits sessionStorage. Give a new search its own seat,
   // but keep that seat unchanged for reloads and WebSocket reconnects.
   const id = action === "random" ? crypto.randomUUID() : playerId()
-  const response = await fetch(`/api/rooms/${action}`, {
+  const response = await fetch(new URL(`/api/rooms/${action}`, backend), {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
@@ -35,8 +44,8 @@ export async function enterRoom(action: RoomAction, roomId: string) {
 }
 
 export function socketUrl(roomId: string) {
-  const url = new URL(`/ws/${encodeURIComponent(roomId)}`, window.location.origin)
-  url.protocol = window.location.protocol === "https:" ? "wss:" : "ws:"
+  const url = new URL(`/ws/${encodeURIComponent(roomId)}`, backend)
+  url.protocol = secure ? "wss:" : "ws:"
   url.searchParams.set("player_id", sessionStorage.getItem(`random-seat:${roomId}`) ?? playerId())
   return url
 }
